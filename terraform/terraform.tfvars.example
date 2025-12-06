@@ -1,0 +1,26 @@
+# =============================================================================
+# Development Environment Configuration
+# =============================================================================
+# Copy this file to terraform.tfvars and customize
+
+project_id  = "your-gcp-project-id"
+region      = "us-central1"
+environment = "development"
+
+# Cloud SQL (use smaller instance for dev)
+db_tier      = "db-f1-micro"
+db_disk_size = 10
+
+# Cloud Run (minimal resources for dev)
+image_tag               = "latest"
+cloud_run_cpu           = "1"
+cloud_run_memory        = "512Mi"
+cloud_run_min_instances = 0
+cloud_run_max_instances = 2
+cloud_run_concurrency   = 40
+allow_unauthenticated   = true
+
+# External Services
+qdrant_url             = "https://your-cluster.qdrant.io"
+gemini_model_text      = "gemini-1.5-pro"
+gemini_model_embedding = "text-embedding-004"

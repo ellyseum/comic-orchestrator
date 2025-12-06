@@ -1,0 +1,110 @@
+# =============================================================================
+# Cloud Build Configuration
+# =============================================================================
+# Builds and deploys the Comic Orchestrator to Cloud Run
+#
+# Trigger this build:
+#   - Automatically via GitHub push to main branch
+#   - Manually via: gcloud builds submit --config=cloudbuild.yaml
+#
+# Required substitutions:
+#   - _IMAGE_TAG: Docker image tag (default: latest)
+#   - _REGION: GCP region (default: us-central1)
+#   - _SERVICE_NAME: Cloud Run service name (default: comic-orchestrator)
+# =============================================================================
+
+substitutions:
+  _IMAGE_TAG: "latest"
+  _REGION: "us-central1"
+  _SERVICE_NAME: "comic-orchestrator"
+  _ARTIFACT_REGISTRY: "${_REGION}-docker.pkg.dev/${PROJECT_ID}/comic-orchestrator"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  dynamic_substitutions: true
+
+steps:
+  # ---------------------------------------------------------------------------
+  # Step 1: Build Docker image
+  # ---------------------------------------------------------------------------
+  - name: "gcr.io/cloud-builders/docker"
+    id: "build"
+    args:
+      - "build"
+      - "-f"
+      - "services/orchestrator/Dockerfile"
+      - "-t"
+      - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:${_IMAGE_TAG}"
+      - "-t"
+      - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:${SHORT_SHA}"
+      - "-t"
+      - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:latest"
+      - "--cache-from"
+      - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:latest"
+      - "."
+
+  # ---------------------------------------------------------------------------
+  # Step 2: Push images to Artifact Registry
+  # ---------------------------------------------------------------------------
+  - name: "gcr.io/cloud-builders/docker"
+    id: "push"
+    args:
+      - "push"
+      - "--all-tags"
+      - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}"
+    waitFor:
+      - "build"
+
+  # ---------------------------------------------------------------------------
+  # Step 3: Deploy to Cloud Run
+  # ---------------------------------------------------------------------------
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    id: "deploy"
+    entrypoint: "gcloud"
+    args:
+      - "run"
+      - "deploy"
+      - "${_SERVICE_NAME}"
+      - "--image"
+      - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:${SHORT_SHA}"
+      - "--region"
+      - "${_REGION}"
+      - "--platform"
+      - "managed"
+      - "--quiet"
+    waitFor:
+      - "push"
+
+  # ---------------------------------------------------------------------------
+  # Step 4: Run database migrations (optional)
+  # ---------------------------------------------------------------------------
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    id: "migrate"
+    entrypoint: "gcloud"
+    args:
+      - "run"
+      - "jobs"
+      - "execute"
+      - "comic-db-migrate"
+      - "--region"
+      - "${_REGION}"
+      - "--wait"
+    waitFor:
+      - "deploy"
+    # Comment out this step if you don't want automatic migrations
+
+# Images to be pushed to Artifact Registry
+images:
+  - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:${_IMAGE_TAG}"
+  - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:${SHORT_SHA}"
+  - "${_ARTIFACT_REGISTRY}/${_SERVICE_NAME}:latest"
+
+# Build timeout (15 minutes)
+timeout: "900s"
+
+# Tags for organization
+tags:
+  - "comic-orchestrator"
+  - "cloud-run"
+  - "production"

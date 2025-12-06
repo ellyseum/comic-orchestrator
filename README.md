@@ -201,8 +201,15 @@ comic-orchestrator/
 │       └── src/
 │           ├── httpServer.ts
 │           └── orchestratorService.ts
+├── terraform/                  # GCP infrastructure as code
+│   ├── main.tf                 # Cloud Run, Cloud SQL, VPC
+│   ├── variables.tf            # Configuration variables
+│   └── outputs.tf              # Deployment outputs
+├── Makefile                    # Deployment automation
+├── cloudbuild.yaml             # CI/CD pipeline
 ├── docker-compose.yml
-└── DOCKER.md
+├── DOCKER.md
+└── GCP.md                      # Cloud deployment guide
 ```
 
 ## LLM Brain Agents
@@ -256,6 +263,44 @@ docker compose up --build
 # Run migrations in Docker
 docker compose --profile migrate run --rm prisma-migrate
 ```
+
+## GCP Cloud Deployment
+
+Deploy to Google Cloud Platform using Cloud Run, Cloud SQL, and Terraform.
+
+See [GCP.md](./GCP.md) for detailed deployment instructions.
+
+### Quick Deploy
+
+```bash
+# Initial setup (run once)
+make setup
+
+# Deploy infrastructure with Terraform
+make infra-init
+make infra-apply
+
+# Build and deploy to Cloud Run
+make deploy-all
+
+# Run database migrations
+make db-migrate
+```
+
+### Make Commands
+┌────────────────────┬────────────────────────────────┐
+│ Command            │ Description                    │
+│────────────────────┼────────────────────────────────┤
+│ `make help`        │ Show all available commands    │
+│ `make setup`       │ Initial GCP project setup      │
+│ `make build`       │ Build Docker images locally    │
+│ `make push`        │ Push to Artifact Registry      │
+│ `make deploy`      │ Deploy to Cloud Run            │
+│ `make deploy-all`  │ Build, push, and deploy        │
+│ `make infra-apply` │ Apply Terraform infrastructure │
+│ `make logs`        │ View Cloud Run logs            │
+│ `make status`      │ Show deployment status         │
+╰-----------------------------------------------------╯
 
 ## Testing
 
