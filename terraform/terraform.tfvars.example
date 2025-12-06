@@ -22,5 +22,5 @@ allow_unauthenticated   = true
 
 # External Services
 qdrant_url             = "https://your-cluster.qdrant.io"
-gemini_model_text      = "gemini-1.5-pro"
-gemini_model_embedding = "text-embedding-004"
+gemini_model_text      = "gemini-3.0-pro-preview"
+gemini_model_embedding = "gemini-embedding-001"

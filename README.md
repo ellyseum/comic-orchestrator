@@ -22,7 +22,7 @@ Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI
 
 ```
 ┌────────────────────────────────────────────────--─────────────────┐
-┌───────────────────────────────────────────────────────────────────┐
+├───────────────────────────────────────────────────────────────────┤
 │                        Orchestrator Service                       │
 │  ┌─────────────────────────────────────────────────────────────┐  │
 │  │                     8 LLM Brain Agents                      │  │
@@ -46,14 +46,15 @@ Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI
 
 ## Packages
 
-| Package | Description |
-|---------|-------------|
-| `@comic-orchestrator/shared` | Shared types, config, and Gemini client |
-| `@comic-orchestrator/llm-agents` | 8 specialized LLM brain agents |
-| `@comic-orchestrator/doc-store` | PostgreSQL repositories with Prisma |
-| `@comic-orchestrator/vector-store` | Qdrant vector embeddings for memories |
-| `@comic-orchestrator/orchestrator` | Main service coordinating everything |
-
+┌────────────────────────────────────┬──────────────────────────────────────────────┐
+│ Package                            | Description                                  │
+|────────────────────────────────────┼──────────────────────────────────────────────┤
+│ `@comic-orchestrator/shared`       │ Shared types, config, and Gemini client      │
+│ `@comic-orchestrator/llm-agents`   │ 8 specialized LLM brain agents               │
+│ `@comic-orchestrator/doc-store`    │ PostgreSQL repositories with Prisma          │
+│ `@comic-orchestrator/vector-store` │ Qdrant vector embeddings for memories        │
+│ `@comic-orchestrator/orchestrator` │ Main service coordinating everything         │
+└────────────────────────────────────┴──────────────────────────────────────────────┘
 ## Quick Start
 
 ### Prerequisites
@@ -290,7 +291,7 @@ make db-migrate
 ### Make Commands
 ┌────────────────────┬────────────────────────────────┐
 │ Command            │ Description                    │
-│────────────────────┼────────────────────────────────┤
+├────────────────────┼────────────────────────────────┤
 │ `make help`        │ Show all available commands    │
 │ `make setup`       │ Initial GCP project setup      │
 │ `make build`       │ Build Docker images locally    │
@@ -300,7 +301,7 @@ make db-migrate
 │ `make infra-apply` │ Apply Terraform infrastructure │
 │ `make logs`        │ View Cloud Run logs            │
 │ `make status`      │ Show deployment status         │
-╰-----------------------------------------------------╯
+╰────────────────────┴────────────────────────────────╯
 
 ## Testing
 
@@ -321,18 +322,20 @@ pnpm test:shared -- --coverage
 
 ## Configuration
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| `GEMINI_API_KEY` | Google Gemini API key | Required |
-| `GEMINI_MODEL_TEXT` | Text generation model | `gemini-1.5-pro` |
-| `GEMINI_MODEL_EMBEDDING` | Embedding model | `text-embedding-004` |
-| `DATABASE_URL` | PostgreSQL connection string | See `.env.example` |
-| `QDRANT_URL` | Qdrant vector DB URL | `http://localhost:6333` |
-| `ORCHESTRATOR_PORT` | API server port | `3000` |
+┌──────────────────────────┬──────────────────────────────┬─────────────────────────┐
+│ Variable                 │ Description                  │ Default                 │
+├──────────────────────────┼──────────────────────────────┼─────────────────────────┤
+│ `GEMINI_API_KEY`         │ Google Gemini API key        │ Required                │
+│ `GEMINI_MODEL_TEXT`      │ Text generation model        │ `gemini-3-pro-preview`  │
+│ `GEMINI_MODEL_EMBEDDING` │ Embedding model              │ `gemini-embedding-001`  │
+│ `DATABASE_URL`           │ PostgreSQL connection string │ See `.env.example`      │
+│ `QDRANT_URL`             │ Qdrant vector DB URL         │ `http://localhost:6333` │
+│ `ORCHESTRATOR_PORT`      │ API server port              │ `3000`                  │
+╰──────────────────────────┴──────────────────────────────┴─────────────────────────╯
 
 ## Roadmap
 
-- [ ] Image generation integration (DALL-E, Stability AI)
+- [ ] Image generation integration (Nano)
 - [ ] Web UI for comic preview
 - [ ] Real-time generation progress
 - [ ] Multi-language support

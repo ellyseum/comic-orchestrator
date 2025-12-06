@@ -99,11 +99,11 @@ variable "qdrant_url" {
 variable "gemini_model_text" {
   description = "Gemini model for text generation"
   type        = string
-  default     = "gemini-1.5-pro"
+  default     = "gemini-3.0-pro-preview"
 }
 
 variable "gemini_model_embedding" {
   description = "Gemini model for embeddings"
   type        = string
-  default     = "text-embedding-004"
+  default     = "gemini-embedding-001"
 }

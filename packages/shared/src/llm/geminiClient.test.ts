@@ -16,8 +16,8 @@ vi.mock('../config.js', () => ({
   loadGeminiConfig: () => ({
     apiKey: 'test-api-key',
     baseUrl: 'https://test.api.com/v1beta',
-    textModel: 'gemini-1.5-pro',
-    embeddingModel: 'text-embedding-004',
+    textModel: 'gemini-3.0-pro-preview',
+    embeddingModel: 'gemini-embedding-001',
     timeout: 30000,
     maxRetries: 1, // Set to 1 for faster test failures
   }),
@@ -58,7 +58,7 @@ describe('GeminiClient', () => {
       
       const call = mockFetch.mock.calls[0]!;
       const [url, options] = call;
-      expect(url).toContain('text-embedding-004:embedContent');
+      expect(url).toContain('gemini-embedding-001:embedContent');
       expect(url).toContain('key=test-api-key');
       
       const body = JSON.parse(options.body);
@@ -180,7 +180,7 @@ describe('GeminiClient', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
       const [url, options] = mockFetch.mock.calls[0]!;
-      expect(url).toContain('gemini-1.5-pro:generateContent');
+      expect(url).toContain('gemini-3.0-pro-preview:generateContent');
 
       const body = JSON.parse(options.body);
       expect(body.contents[0].parts[0].text).toBe('Hello!');

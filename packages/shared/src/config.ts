@@ -64,8 +64,8 @@ function getEnvVarNumber(name: string, defaultValue: number): number {
 export function loadGeminiConfig(): GeminiConfig {
   return {
     apiKey: getEnvVar('GEMINI_API_KEY'),
-    textModel: getEnvVarOptional('GEMINI_MODEL_TEXT', 'gemini-1.5-pro'),
-    embeddingModel: getEnvVarOptional('GEMINI_MODEL_EMBEDDING', 'text-embedding-004'),
+    textModel: getEnvVarOptional('GEMINI_MODEL_TEXT', 'gemini-3.0-pro-preview'),
+    embeddingModel: getEnvVarOptional('GEMINI_MODEL_EMBEDDING', 'gemini-embedding-001'),
     baseUrl: getEnvVarOptional('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
     timeout: getEnvVarNumber('GEMINI_TIMEOUT_MS', 60000),
     maxRetries: getEnvVarNumber('GEMINI_MAX_RETRIES', 3),

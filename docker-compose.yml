@@ -83,8 +83,8 @@ services:
       QDRANT_COLLECTION: ${QDRANT_COLLECTION:-character_memories}
       # Gemini API
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-      GEMINI_MODEL_TEXT: ${GEMINI_MODEL_TEXT:-gemini-1.5-pro}
-      GEMINI_MODEL_EMBEDDING: ${GEMINI_MODEL_EMBEDDING:-text-embedding-004}
+      GEMINI_MODEL_TEXT: ${GEMINI_MODEL_TEXT:-gemini-3.0-pro-preview}
+      GEMINI_MODEL_EMBEDDING: ${GEMINI_MODEL_EMBEDDING:-gemini-embedding-001}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
       GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-60000}
       GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-3}

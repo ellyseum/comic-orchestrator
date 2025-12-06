@@ -255,8 +255,8 @@ async function main(): Promise<void> {
   // Create client
   const client = new GeminiClient();
   console.log('📦 Created GeminiClient');
-  console.log(`   Text model: ${process.env['GEMINI_MODEL_TEXT'] ?? 'gemini-1.5-pro'}`);
-  console.log(`   Embedding model: ${process.env['GEMINI_MODEL_EMBEDDING'] ?? 'text-embedding-004'}`);
+  console.log(`   Text model: ${process.env['GEMINI_MODEL_TEXT'] ?? 'gemini-3.0-pro-preview'}`);
+  console.log(`   Embedding model: ${process.env['GEMINI_MODEL_EMBEDDING'] ?? 'gemini-embedding-001'}`);
 
   // Run tests
   const results: boolean[] = [];

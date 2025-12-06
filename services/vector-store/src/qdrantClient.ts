@@ -127,7 +127,7 @@ interface QdrantScrollResponse {
 // ============================================================================
 
 const CHARACTER_MEMORIES_COLLECTION = 'character_memories';
-const VECTOR_SIZE = 3072; // Gemini text-embedding-004 dimension
+const VECTOR_SIZE = 3072; // Gemini gemini-embedding-001 dimension
 
 // ============================================================================
 // Qdrant Client Class
