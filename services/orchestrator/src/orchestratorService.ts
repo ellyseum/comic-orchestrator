@@ -148,7 +148,15 @@ export class OrchestratorService {
     if (this.initialized) return;
 
     await connectDatabase();
-    await this.qdrantClient.ensureCollections();
+    
+    // Qdrant is optional - only initialize if configured
+    try {
+      await this.qdrantClient.ensureCollections();
+      console.log('📊 Vector store connected');
+    } catch (error) {
+      console.warn('⚠️ Vector store not available - memory features disabled:', (error as Error).message);
+    }
+    
     this.initialized = true;
     console.log('🎬 Orchestrator service initialized');
   }

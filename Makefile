@@ -318,6 +318,68 @@ clean: ## Clean local Docker images
 	@echo "$(GREEN)✓ Cleaned$(RESET)"
 
 # -----------------------------------------------------------------------------
+# Testing
+# -----------------------------------------------------------------------------
+.PHONY: test
+test: ## Run all unit tests
+	pnpm test
+
+.PHONY: test-gemini
+test-gemini: ## Run Gemini client tests
+	pnpm test:gemini
+
+.PHONY: test-memory
+test-memory: ## Run memory pipeline tests
+	pnpm test:memory
+
+.PHONY: test-full
+test-full: ## Run full pipeline integration test (uses development DB)
+	pnpm test:full
+
+.PHONY: test-isolated
+test-isolated: docker-test-up ## Run isolated integration test (fresh containers)
+	@echo "$(CYAN)Running isolated integration test...$(RESET)"
+	pnpm test:isolated
+	@echo "$(GREEN)✓ Isolated test complete$(RESET)"
+
+.PHONY: test-multi-character
+test-multi-character: docker-test-up ## Run multi-character integration test (fresh containers)
+	@echo "$(CYAN)Running multi-character integration test...$(RESET)"
+	pnpm test:multi-character
+	@echo "$(GREEN)✓ Multi-character test complete$(RESET)"
+
+.PHONY: test-gcp
+test-gcp: check-gcp ## Test the deployed GCP Cloud Run service
+	@echo "$(CYAN)Testing GCP deployment...$(RESET)"
+	@SERVICE_URL=$$(gcloud run services describe $(ORCHESTRATOR_SERVICE) \
+		--region=$(GCP_REGION) \
+		--project=$(GCP_PROJECT) \
+		--format='value(status.url)') && \
+	echo "$(CYAN)Service URL: $$SERVICE_URL$(RESET)" && \
+	echo "" && \
+	echo "$(YELLOW)Testing health endpoint...$(RESET)" && \
+	curl -s "$$SERVICE_URL/health" | jq . && \
+	echo "" && \
+	echo "$(GREEN)✓ Health check passed$(RESET)"
+
+.PHONY: test-gcp-generate
+test-gcp-generate: check-gcp ## Test GCP service with a sample story generation (requires characters)
+	@echo "$(CYAN)Testing story generation on GCP...$(RESET)"
+	@echo "$(YELLOW)Note: This test requires characters to exist in the database$(RESET)"
+	@SERVICE_URL=$$(gcloud run services describe $(ORCHESTRATOR_SERVICE) \
+		--region=$(GCP_REGION) \
+		--project=$(GCP_PROJECT) \
+		--format='value(status.url)') && \
+	echo "$(CYAN)Service URL: $$SERVICE_URL$(RESET)" && \
+	echo "" && \
+	echo "$(YELLOW)Testing /issues endpoint (will fail without characters)...$(RESET)" && \
+	curl -s -X POST "$$SERVICE_URL/issues" \
+		-H "Content-Type: application/json" \
+		-d '{"premise":"A quick test of the deployment: a hero discovers something unexpected.","characterIds":["test-char-1"]}' | jq . && \
+	echo "" && \
+	echo "$(GREEN)✓ Generation test complete$(RESET)"
+
+# -----------------------------------------------------------------------------
 # Development Helpers
 # -----------------------------------------------------------------------------
 .PHONY: docker-up
@@ -331,6 +393,16 @@ docker-down: ## Stop local Docker Compose stack
 .PHONY: docker-logs
 docker-logs: ## View local Docker logs
 	docker compose logs -f
+
+.PHONY: docker-test-up
+docker-test-up: ## Start isolated test Docker Compose stack
+	docker compose -f docker-compose.test.yml up -d
+	@echo "$(CYAN)Waiting for services to be ready...$(RESET)"
+	@sleep 5
+
+.PHONY: docker-test-down
+docker-test-down: ## Stop and remove isolated test Docker Compose stack
+	docker compose -f docker-compose.test.yml down -v
 
 # -----------------------------------------------------------------------------
 # CI/CD Triggers

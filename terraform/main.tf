@@ -163,8 +163,9 @@ resource "google_service_networking_connection" "private_vpc" {
 # Cloud SQL (PostgreSQL)
 # -----------------------------------------------------------------------------
 resource "random_password" "db_password" {
-  length  = 32
-  special = true
+  length           = 32
+  special          = true
+  override_special = "-_"  # Only allow URL-safe special characters
 }
 
 resource "google_sql_database_instance" "main" {
@@ -322,13 +323,8 @@ resource "google_cloud_run_v2_service" "orchestrator" {
       }
 
       env {
-        name  = "PORT"
-        value = "3000"
-      }
-
-      env {
         name  = "DATABASE_URL"
-        value = "postgresql://${google_sql_user.main.name}:${random_password.db_password.result}@${google_sql_database_instance.main.private_ip_address}:5432/${google_sql_database.main.name}"
+        value = "postgresql://${google_sql_user.main.name}:${urlencode(random_password.db_password.result)}@${google_sql_database_instance.main.private_ip_address}:5432/${google_sql_database.main.name}"
       }
 
       env {
@@ -439,11 +435,11 @@ resource "google_cloud_run_v2_job" "db_migrate" {
       containers {
         image = "${var.region}-docker.pkg.dev/${var.project_id}/comic-orchestrator/comic-orchestrator:${var.image_tag}"
 
-        command = ["pnpm", "--filter", "@comic-orchestrator/doc-store", "db:migrate"]
+        command = ["pnpm", "--filter", "@comic-orchestrator/doc-store", "db:migrate:deploy"]
 
         env {
           name  = "DATABASE_URL"
-          value = "postgresql://${google_sql_user.main.name}:${random_password.db_password.result}@${google_sql_database_instance.main.private_ip_address}:5432/${google_sql_database.main.name}"
+          value = "postgresql://${google_sql_user.main.name}:${urlencode(random_password.db_password.result)}@${google_sql_database_instance.main.private_ip_address}:5432/${google_sql_database.main.name}"
         }
 
         resources {

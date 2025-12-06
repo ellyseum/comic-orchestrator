@@ -46,6 +46,9 @@ RUN pnpm build
 # -----------------------------------------------------------------------------
 FROM node:20-alpine AS runner
 
+# Install OpenSSL and other dependencies required by Prisma
+RUN apk add --no-cache openssl
+
 # Install pnpm
 RUN corepack enable && corepack prepare pnpm@latest --activate
 
@@ -66,8 +69,12 @@ COPY services/vector-store/package.json ./services/vector-store/
 COPY services/llm-agents/package.json ./services/llm-agents/
 COPY services/orchestrator/package.json ./services/orchestrator/
 
-# Install production dependencies only
-RUN pnpm install --frozen-lockfile --prod
+# Install ALL dependencies (needed for prisma generate)
+RUN pnpm install --frozen-lockfile
+
+# Copy Prisma schema and regenerate client
+COPY --from=builder /app/services/doc-store/prisma ./services/doc-store/prisma
+RUN pnpm --filter @comic-orchestrator/doc-store db:generate
 
 # Copy built artifacts from builder
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
@@ -75,11 +82,6 @@ COPY --from=builder /app/services/doc-store/dist ./services/doc-store/dist
 COPY --from=builder /app/services/vector-store/dist ./services/vector-store/dist
 COPY --from=builder /app/services/llm-agents/dist ./services/llm-agents/dist
 COPY --from=builder /app/services/orchestrator/dist ./services/orchestrator/dist
-
-# Copy Prisma schema and generated client
-COPY --from=builder /app/services/doc-store/prisma ./services/doc-store/prisma
-COPY --from=builder /app/node_modules/.pnpm/@prisma+client*/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
 # Set ownership
 RUN chown -R orchestrator:nodejs /app
