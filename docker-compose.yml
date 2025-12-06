@@ -6,15 +6,15 @@ services:
     image: postgres:16-alpine
     container_name: comic-postgres
     environment:
-      POSTGRES_USER: comic
-      POSTGRES_PASSWORD: comic_dev_password
-      POSTGRES_DB: comic_orchestrator
+      POSTGRES_USER: ${POSTGRES_USER:-comic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-comic_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-comic_orchestrator}
     ports:
-      - "5433:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U comic -d comic_orchestrator"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-comic} -d ${POSTGRES_DB:-comic_orchestrator}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -28,12 +28,18 @@ services:
     image: qdrant/qdrant:latest
     container_name: comic-qdrant
     ports:
-      - "6333:6333"
-      - "6334:6334"
+      - "${QDRANT_PORT:-6333}:6333"
+      - "${QDRANT_GRPC_PORT:-6334}:6334"
     volumes:
       - qdrant_data:/qdrant/storage
     environment:
       QDRANT__SERVICE__GRPC_PORT: 6334
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:6333/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - comic-network
 
@@ -44,11 +50,78 @@ services:
     image: redis:7-alpine
     container_name: comic-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - comic-network
+
+  # ============================================================================
+  # Orchestrator Service
+  # ============================================================================
+  orchestrator:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+    container_name: comic-orchestrator
+    ports:
+      - "${ORCHESTRATOR_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+      HOST: 0.0.0.0
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-comic}:${POSTGRES_PASSWORD:-comic_dev_password}@postgres:5432/${POSTGRES_DB:-comic_orchestrator}
+      # Vector Store
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-character_memories}
+      # Gemini API
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL_TEXT: ${GEMINI_MODEL_TEXT:-gemini-1.5-pro}
+      GEMINI_MODEL_EMBEDDING: ${GEMINI_MODEL_EMBEDDING:-text-embedding-004}
+      GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-60000}
+      GEMINI_MAX_RETRIES: ${GEMINI_MAX_RETRIES:-3}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s
+      retries: 3
+    networks:
+      - comic-network
+    restart: unless-stopped
+
+  # ============================================================================
+  # Prisma Migrations (one-time job)
+  # ============================================================================
+  prisma-migrate:
+    build:
+      context: .
+      dockerfile: services/orchestrator/Dockerfile
+      target: builder
+    container_name: comic-prisma-migrate
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-comic}:${POSTGRES_PASSWORD:-comic_dev_password}@postgres:5432/${POSTGRES_DB:-comic_orchestrator}
+    command: ["pnpm", "--filter", "@comic-orchestrator/doc-store", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - comic-network
+    profiles:
+      - migrate
 
 volumes:
   postgres_data:

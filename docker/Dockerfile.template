@@ -1,0 +1,108 @@
+# =============================================================================
+# Node.js Service Dockerfile Template
+# Multi-stage build for Node.js 20 with pnpm
+# =============================================================================
+#
+# Usage:
+#   1. Copy this file to your service directory (e.g., services/my-service/Dockerfile)
+#   2. Replace SERVICE_NAME with your service name (e.g., my-service)
+#   3. Replace PACKAGE_NAME with your package name (e.g., @comic-orchestrator/my-service)
+#   4. Add any additional dependencies your service needs
+#   5. Update the port if different from 3000
+#
+# Build:
+#   docker build -f services/my-service/Dockerfile -t comic-orchestrator/my-service .
+#
+# Run:
+#   docker run -p 3000:3000 --env-file .env comic-orchestrator/my-service
+#
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Stage 1: Builder
+# -----------------------------------------------------------------------------
+FROM node:20-alpine AS builder
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Set working directory
+WORKDIR /app
+
+# Copy workspace configuration files
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY tsconfig.base.json ./
+
+# Copy all package.json files for dependency resolution
+# NOTE: Add all workspace packages your service depends on
+COPY packages/shared/package.json ./packages/shared/
+# COPY services/my-service/package.json ./services/my-service/
+
+# Install all dependencies
+RUN pnpm install --frozen-lockfile
+
+# Copy source code
+# NOTE: Add all workspace packages your service depends on
+COPY packages/shared/ ./packages/shared/
+# COPY services/my-service/ ./services/my-service/
+
+# Build all packages
+RUN pnpm build
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runner
+# -----------------------------------------------------------------------------
+FROM node:20-alpine AS runner
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Create non-root user for security
+# NOTE: Replace 'myservice' with your service name
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 myservice
+
+WORKDIR /app
+
+# Copy workspace configuration
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY tsconfig.base.json ./
+
+# Copy package.json files
+# NOTE: Add all workspace packages your service depends on
+COPY packages/shared/package.json ./packages/shared/
+# COPY services/my-service/package.json ./services/my-service/
+
+# Install production dependencies only
+RUN pnpm install --frozen-lockfile --prod
+
+# Copy built artifacts from builder
+# NOTE: Add all workspace packages your service depends on
+COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+# COPY --from=builder /app/services/my-service/dist ./services/my-service/dist
+
+# Set ownership
+# NOTE: Replace 'myservice' with your service name
+RUN chown -R myservice:nodejs /app
+
+# Switch to non-root user
+# NOTE: Replace 'myservice' with your service name
+USER myservice
+
+# Expose port
+# NOTE: Update port if your service uses a different one
+EXPOSE 3000
+
+# Set environment variables
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOST=0.0.0.0
+
+# Health check
+# NOTE: Update the health endpoint if different
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1
+
+# Start the service
+# NOTE: Update the path to your service's entry point
+# CMD ["node", "services/my-service/dist/index.js"]
