@@ -46,6 +46,7 @@ Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI
 
 ## Packages
 
+```
 ┌────────────────────────────────────┬──────────────────────────────────────────────┐
 │ Package                            | Description                                  │
 |────────────────────────────────────┼──────────────────────────────────────────────┤
@@ -55,6 +56,8 @@ Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI
 │ `@comic-orchestrator/vector-store` │ Qdrant vector embeddings for memories        │
 │ `@comic-orchestrator/orchestrator` │ Main service coordinating everything         │
 └────────────────────────────────────┴──────────────────────────────────────────────┘
+```
+
 ## Quick Start
 
 ### Prerequisites
@@ -289,6 +292,7 @@ make db-migrate
 ```
 
 ### Make Commands
+```
 ┌────────────────────┬────────────────────────────────┐
 │ Command            │ Description                    │
 ├────────────────────┼────────────────────────────────┤
@@ -302,7 +306,7 @@ make db-migrate
 │ `make logs`        │ View Cloud Run logs            │
 │ `make status`      │ Show deployment status         │
 ╰────────────────────┴────────────────────────────────╯
-
+```
 ## Testing
 
 The project uses Vitest for testing with 38 tests across 3 suites:
@@ -321,7 +325,7 @@ pnpm test:shared -- --coverage
 - `OrchestratorService` - Full pipeline integration
 
 ## Configuration
-
+```
 ┌──────────────────────────┬──────────────────────────────┬─────────────────────────┐
 │ Variable                 │ Description                  │ Default                 │
 ├──────────────────────────┼──────────────────────────────┼─────────────────────────┤
@@ -332,6 +336,7 @@ pnpm test:shared -- --coverage
 │ `QDRANT_URL`             │ Qdrant vector DB URL         │ `http://localhost:6333` │
 │ `ORCHESTRATOR_PORT`      │ API server port              │ `3000`                  │
 ╰──────────────────────────┴──────────────────────────────┴─────────────────────────╯
+```
 
 ## Roadmap
 
