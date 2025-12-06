@@ -348,6 +348,12 @@ test-multi-character: docker-test-up ## Run multi-character integration test (fr
 	pnpm test:multi-character
 	@echo "$(GREEN)✓ Multi-character test complete$(RESET)"
 
+.PHONY: test-http
+test-http: ## Run HTTP API integration test (mirrors GCP workflow)
+	@echo "$(CYAN)Running HTTP API integration test (GCP workflow)...$(RESET)"
+	pnpm test:http
+	@echo "$(GREEN)✓ HTTP API test complete$(RESET)"
+
 .PHONY: test-gcp
 test-gcp: check-gcp ## Test the deployed GCP Cloud Run service
 	@echo "$(CYAN)Testing GCP deployment...$(RESET)"

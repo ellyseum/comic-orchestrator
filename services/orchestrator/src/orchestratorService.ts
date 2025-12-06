@@ -223,11 +223,19 @@ export class OrchestratorService {
       const layoutPlan = await this.generateLayouts(storyPlan);
       console.log(`✅ Generated layouts for ${layoutPlan.pages.length} pages`);
 
-      // 6. Process each page
+      // 6. Process each page (deduplicate by page_number to avoid constraint violations)
       const issueSummaryEvents: IssueSummaryEvent[] = [];
+      const processedPageNumbers = new Set<number>();
 
       for (const act of storyPlan.acts) {
         for (const storyPage of act.pages) {
+          // Skip if we've already processed this page number
+          if (processedPageNumbers.has(storyPage.page_number)) {
+            console.warn(`   ⚠️ Skipping duplicate page ${storyPage.page_number}`);
+            continue;
+          }
+          processedPageNumbers.add(storyPage.page_number);
+          
           console.log(`📄 Processing page ${storyPage.page_number}...`);
 
           const layoutPage = layoutPlan.pages.find(

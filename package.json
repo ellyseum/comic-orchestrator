@@ -17,6 +17,7 @@
     "test:full": "tsx tests/fullPipeline.ts",
     "test:isolated": "tsx tests/fullPipelineIsolated.ts",
     "test:multi-character": "tsx tests/multiCharacterIsolated.ts",
+    "test:http": "tsx tests/httpApiIsolated.ts",
     "typecheck": "pnpm -r typecheck",
     "clean": "pnpm -r clean",
     "db:generate": "pnpm --filter @comic-orchestrator/doc-store db:generate",
