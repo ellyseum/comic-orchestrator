@@ -92,10 +92,53 @@ export class OrchestratorService {
   private qdrantClient: QdrantClient;
   private embeddingPipeline: EmbeddingPipeline;
   private initialized = false;
+  private characterIdMap: Map<string, string> = new Map(); // Maps LLM-returned IDs to database UUIDs
 
   constructor() {
     this.qdrantClient = new QdrantClient();
     this.embeddingPipeline = new EmbeddingPipeline();
+  }
+
+  /**
+   * Resolve a character ID from LLM output to actual database UUID
+   * The LLM might return UUIDs, names, or other identifiers
+   */
+  private resolveCharacterId(llmCharacterId: string, characters: CharacterProfile[]): string | null {
+    // Check if it's already a valid UUID in our map
+    if (this.characterIdMap.has(llmCharacterId)) {
+      return this.characterIdMap.get(llmCharacterId)!;
+    }
+
+    // Check if it's a direct match to a character ID
+    const directMatch = characters.find((c) => c.id === llmCharacterId);
+    if (directMatch) {
+      this.characterIdMap.set(llmCharacterId, directMatch.id);
+      return directMatch.id;
+    }
+
+    // Check if it matches a character name (case-insensitive)
+    const nameMatch = characters.find(
+      (c) => c.name.toLowerCase() === llmCharacterId.toLowerCase() ||
+             c.name.toLowerCase().includes(llmCharacterId.toLowerCase()) ||
+             llmCharacterId.toLowerCase().includes(c.name.toLowerCase())
+    );
+    if (nameMatch) {
+      this.characterIdMap.set(llmCharacterId, nameMatch.id);
+      return nameMatch.id;
+    }
+
+    // Check if the LLM ID contains any character name
+    const containsMatch = characters.find((c) => {
+      const nameParts = c.name.toLowerCase().split(/\s+/);
+      return nameParts.some((part) => llmCharacterId.toLowerCase().includes(part));
+    });
+    if (containsMatch) {
+      this.characterIdMap.set(llmCharacterId, containsMatch.id);
+      return containsMatch.id;
+    }
+
+    console.warn(`   ⚠️ Could not resolve character ID: ${llmCharacterId}`);
+    return null;
   }
 
   /**
@@ -205,13 +248,15 @@ export class OrchestratorService {
           });
 
           // Process each panel on the page
-          for (const scenePanel of scenePlan.panels) {
+          for (let panelIndex = 0; panelIndex < scenePlan.panels.length; panelIndex++) {
+            const scenePanel = scenePlan.panels[panelIndex]!;
             await this.processPanel({
               pageRecord,
               scenePanel,
               layoutPage,
               characters,
               issueId: issue.id,
+              panelIndex,
             });
           }
 
@@ -312,8 +357,9 @@ export class OrchestratorService {
     layoutPage: LayoutPage;
     characters: CharacterProfile[];
     issueId: string;
+    panelIndex: number;
   }): Promise<PanelGenerationResult> {
-    const { pageRecord, scenePanel, layoutPage, characters } = args;
+    const { pageRecord, scenePanel, layoutPage, characters, panelIndex } = args;
     const layoutPanel = layoutPage.panels.find((p: LayoutPanel) => p.panel_id === scenePanel.panel_id);
 
     // 1. Retrieve character memories from vector store
@@ -355,9 +401,10 @@ export class OrchestratorService {
       camera: scenePanel.camera,
       tone: scenePanel.tone,
       characters: scenePanel.characters.map((c: PanelCharacterAction) => {
-        const profile = characters.find((p: CharacterProfile) => p.id === c.character_id);
+        const resolvedId = this.resolveCharacterId(c.character_id, characters);
+        const profile = resolvedId ? characters.find((p: CharacterProfile) => p.id === resolvedId) : null;
         return {
-          character_id: c.character_id,
+          character_id: resolvedId ?? c.character_id,
           action: c.action,
           emotional_state: c.emotional_state,
           appearance: profile?.appearance ?? 'unknown',
@@ -373,7 +420,7 @@ export class OrchestratorService {
     // 6. Persist Panel record
     const panelRecord = await createPanel({
       pageId: pageRecord.id,
-      panelNumber: parseInt(scenePanel.panel_id.split('-').pop() ?? '1', 10),
+      panelNumber: panelIndex + 1,
       slotId: layoutPanel?.panel_id,
       sceneDescription: scenePanel.summary,
       cameraAngle: scenePanel.camera,
@@ -387,8 +434,12 @@ export class OrchestratorService {
       },
     });
 
-    // 7. Persist dialogue lines
+    // 7. Persist dialogue lines with global line ordering per panel
+    let globalLineOrder = 1;
     for (const block of dialoguePlan.dialogue_blocks) {
+      // Resolve the character ID from LLM output
+      const resolvedCharacterId = this.resolveCharacterId(block.character_id, characters);
+      
       for (let i = 0; i < block.lines.length; i++) {
         const lineText = block.lines[i];
         if (!lineText) continue;
@@ -397,22 +448,22 @@ export class OrchestratorService {
           data: {
             id: uuidv4(),
             panelId: panelRecord.id,
-            characterId: block.character_id,
-            lineOrder: i + 1,
+            characterId: resolvedCharacterId, // Can be null if character not found
+            lineOrder: globalLineOrder++,
             text: lineText,
-            speakerType: 'CHARACTER',
+            speakerType: resolvedCharacterId ? 'CHARACTER' : 'NARRATOR',
           },
         });
       }
 
       // Store inner thought if present
-      if (block.inner_thought) {
+      if (block.inner_thought && resolvedCharacterId) {
         await prisma.dialogueLine.create({
           data: {
             id: uuidv4(),
             panelId: panelRecord.id,
-            characterId: block.character_id,
-            lineOrder: block.lines.length + 1,
+            characterId: resolvedCharacterId,
+            lineOrder: globalLineOrder++,
             text: block.inner_thought,
             speakerType: 'INTERNAL_MONOLOGUE',
           },
@@ -480,7 +531,11 @@ export class OrchestratorService {
     const characterData = [];
 
     for (const panelChar of scenePanel.characters) {
-      const profile = characters.find((c) => c.id === panelChar.character_id);
+      // Resolve the LLM-returned character ID to actual database UUID
+      const resolvedId = this.resolveCharacterId(panelChar.character_id, characters);
+      if (!resolvedId) continue;
+
+      const profile = characters.find((c) => c.id === resolvedId);
       if (!profile) continue;
 
       // Retrieve relevant memories from vector store
@@ -491,7 +546,7 @@ export class OrchestratorService {
         const searchResults = await this.embeddingPipeline.searchSimilarMemories(
           searchQuery,
           {
-            characterId: panelChar.character_id,
+            characterId: resolvedId,
             topK: 5,
           }
         );
@@ -505,11 +560,11 @@ export class OrchestratorService {
         }));
       } catch (error) {
         // Vector search failed, continue without memories
-        console.warn(`   ⚠️ Memory retrieval failed for ${panelChar.character_id}`);
+        console.warn(`   ⚠️ Memory retrieval failed for ${resolvedId}`);
       }
 
       characterData.push({
-        character_id: panelChar.character_id,
+        character_id: resolvedId,
         profile,
         memories,
       });

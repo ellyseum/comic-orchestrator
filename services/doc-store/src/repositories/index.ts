@@ -79,6 +79,7 @@ export * as panelRepository from './panelRepository.js';
 export {
   createPanel,
   getPanelById,
+  getPanelWithDetails,
   getPanelsForPage,
   updatePanel,
   deletePanel,

@@ -140,8 +140,8 @@ describe('EmbeddingPipeline', () => {
       expect(result.successful).toBe(2);
       expect(result.failed).toBe(0);
       expect(result.results).toHaveLength(2);
-      expect(result.results[0].success).toBe(true);
-      expect(result.results[1].success).toBe(true);
+      expect(result.results[0]!.success).toBe(true);
+      expect(result.results[1]!.success).toBe(true);
 
       expect(mockGeminiClient.embedBatch).toHaveBeenCalledWith({
         inputs: ['First memory', 'Second memory'],
@@ -165,8 +165,8 @@ describe('EmbeddingPipeline', () => {
 
       expect(result.successful).toBe(0);
       expect(result.failed).toBe(1);
-      expect(result.results[0].success).toBe(false);
-      expect(result.results[0].error).toBe('API error');
+      expect(result.results[0]!.success).toBe(false);
+      expect(result.results[0]!.error).toBe('API error');
     });
   });
 

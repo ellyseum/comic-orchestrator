@@ -56,7 +56,8 @@ describe('GeminiClient', () => {
       expect(result).toEqual(mockEmbedding);
       expect(mockFetch).toHaveBeenCalledTimes(1);
       
-      const [url, options] = mockFetch.mock.calls[0];
+      const call = mockFetch.mock.calls[0]!;
+      const [url, options] = call;
       expect(url).toContain('text-embedding-004:embedContent');
       expect(url).toContain('key=test-api-key');
       
@@ -78,7 +79,7 @@ describe('GeminiClient', () => {
         model: 'custom-embedding-model',
       });
 
-      const [url] = mockFetch.mock.calls[0];
+      const [url] = mockFetch.mock.calls[0]!;
       expect(url).toContain('custom-embedding-model:embedContent');
     });
 
@@ -145,7 +146,7 @@ describe('GeminiClient', () => {
       expect(result).toEqual(mockEmbeddings);
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
-      const [url, options] = mockFetch.mock.calls[0];
+      const [url, options] = mockFetch.mock.calls[0]!;
       expect(url).toContain('batchEmbedContents');
 
       const body = JSON.parse(options.body);
@@ -178,7 +179,7 @@ describe('GeminiClient', () => {
       expect(result).toBe('Generated response text');
       expect(mockFetch).toHaveBeenCalledTimes(1);
 
-      const [url, options] = mockFetch.mock.calls[0];
+      const [url, options] = mockFetch.mock.calls[0]!;
       expect(url).toContain('gemini-1.5-pro:generateContent');
 
       const body = JSON.parse(options.body);
@@ -206,7 +207,7 @@ describe('GeminiClient', () => {
         messages: [{ role: 'user', content: 'Hello!' }],
       });
 
-      const [, options] = mockFetch.mock.calls[0];
+      const [, options] = mockFetch.mock.calls[0]!;
       const body = JSON.parse(options.body);
       expect(body.systemInstruction.parts[0].text).toBe('You are a helpful assistant.');
     });
@@ -237,7 +238,7 @@ describe('GeminiClient', () => {
 
       expect(result).toEqual(expectedJson);
 
-      const [, options] = mockFetch.mock.calls[0];
+      const [, options] = mockFetch.mock.calls[0]!;
       const body = JSON.parse(options.body);
       expect(body.generationConfig.responseMimeType).toBe('application/json');
     });
@@ -292,7 +293,7 @@ describe('GeminiClient', () => {
         jsonSchema: schema,
       });
 
-      const [, options] = mockFetch.mock.calls[0];
+      const [, options] = mockFetch.mock.calls[0]!;
       const body = JSON.parse(options.body);
       expect(body.generationConfig.responseSchema).toEqual(schema);
     });
