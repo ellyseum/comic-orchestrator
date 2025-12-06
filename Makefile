@@ -179,7 +179,7 @@ deploy: check-gcp ## Deploy to Cloud Run
 		--max-instances=$(CLOUD_RUN_MAX_INSTANCES) \
 		--concurrency=$(CLOUD_RUN_CONCURRENCY) \
 		--port=3000 \
-		--set-env-vars="NODE_ENV=production,HOST=0.0.0.0,PORT=3000" \
+		--set-env-vars="NODE_ENV=production,HOST=0.0.0.0" \
 		--set-secrets="GEMINI_API_KEY=gemini-api-key:latest" \
 		--add-cloudsql-instances=$(CLOUD_SQL_CONNECTION) \
 		--vpc-connector=comic-vpc-connector \

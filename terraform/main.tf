@@ -160,6 +160,104 @@ resource "google_service_networking_connection" "private_vpc" {
 }
 
 # -----------------------------------------------------------------------------
+# Qdrant Vector Database (Self-hosted on GCE)
+# -----------------------------------------------------------------------------
+resource "google_compute_disk" "qdrant_data" {
+  name  = "qdrant-data"
+  type  = "pd-ssd"
+  zone  = "${var.region}-a"
+  size  = 20  # GB
+
+  labels = local.labels
+
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_compute_instance" "qdrant" {
+  name         = "qdrant-server"
+  machine_type = "e2-small"
+  zone         = "${var.region}-a"
+
+  labels = local.labels
+
+  boot_disk {
+    initialize_params {
+      image = "cos-cloud/cos-stable"
+      size  = 10
+      type  = "pd-standard"
+    }
+  }
+
+  attached_disk {
+    source      = google_compute_disk.qdrant_data.self_link
+    device_name = "qdrant-data"
+    mode        = "READ_WRITE"
+  }
+
+  network_interface {
+    network    = google_compute_network.main.id
+    subnetwork = google_compute_subnetwork.main.id
+    
+    # No external IP - only accessible within VPC
+  }
+
+  metadata = {
+    gce-container-declaration = yamlencode({
+      spec = {
+        containers = [{
+          name  = "qdrant"
+          image = "qdrant/qdrant:latest"
+          volumeMounts = [{
+            name      = "qdrant-data"
+            mountPath = "/qdrant/storage"
+          }]
+          env = [
+            {
+              name  = "QDRANT__SERVICE__GRPC_PORT"
+              value = "6334"
+            }
+          ]
+        }]
+        volumes = [{
+          name = "qdrant-data"
+          gcePersistentDisk = {
+            pdName = "qdrant-data"
+            fsType = "ext4"
+          }
+        }]
+        restartPolicy = "Always"
+      }
+    })
+  }
+
+  service_account {
+    email  = google_service_account.orchestrator.email
+    scopes = ["cloud-platform"]
+  }
+
+  tags = ["qdrant"]
+
+  depends_on = [
+    google_project_service.apis,
+    google_compute_disk.qdrant_data
+  ]
+}
+
+# Firewall rule to allow internal access to Qdrant
+resource "google_compute_firewall" "qdrant_internal" {
+  name    = "allow-qdrant-internal"
+  network = google_compute_network.main.name
+
+  allow {
+    protocol = "tcp"
+    ports    = ["6333", "6334"]
+  }
+
+  source_ranges = ["10.0.0.0/8"]
+  target_tags   = ["qdrant"]
+}
+
+# -----------------------------------------------------------------------------
 # Cloud SQL (PostgreSQL)
 # -----------------------------------------------------------------------------
 resource "random_password" "db_password" {
@@ -329,7 +427,7 @@ resource "google_cloud_run_v2_service" "orchestrator" {
 
       env {
         name  = "QDRANT_URL"
-        value = var.qdrant_url
+        value = "http://${google_compute_instance.qdrant.network_interface[0].network_ip}:6333"
       }
 
       env {

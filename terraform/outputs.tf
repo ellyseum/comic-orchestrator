@@ -38,3 +38,13 @@ output "database_url" {
   value       = "postgresql://${google_sql_user.main.name}:<password>@${google_sql_database_instance.main.private_ip_address}:5432/${google_sql_database.main.name}"
   sensitive   = true
 }
+
+output "qdrant_internal_ip" {
+  description = "Internal IP of the Qdrant server"
+  value       = google_compute_instance.qdrant.network_interface[0].network_ip
+}
+
+output "qdrant_url" {
+  description = "Qdrant URL for Cloud Run"
+  value       = "http://${google_compute_instance.qdrant.network_interface[0].network_ip}:6333"
+}

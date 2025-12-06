@@ -6,6 +6,12 @@
 
 import Fastify, { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { getOrchestrator, type GenerateIssueInput } from './orchestratorService.js';
+import { 
+  createCharacter, 
+  getCharacterById, 
+  getActiveCharacters,
+  type CreateCharacterInput 
+} from '@comic-orchestrator/doc-store';
 
 // ============================================================================
 // Types
@@ -70,6 +76,107 @@ export async function createServer(): Promise<FastifyInstance> {
     };
     return reply.send(response);
   });
+
+  // --------------------------------------------------------------------------
+  // Character Endpoints
+  // --------------------------------------------------------------------------
+
+  // Create a new character
+  fastify.post<{ Body: CreateCharacterInput }>(
+    '/characters',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['name', 'appearance', 'personality'],
+          properties: {
+            name: { type: 'string', minLength: 1 },
+            aliases: { type: 'array', items: { type: 'string' } },
+            appearance: {
+              type: 'object',
+              required: ['physicalDescription'],
+              properties: {
+                physicalDescription: { type: 'string' },
+                height: { type: 'string' },
+                build: { type: 'string' },
+                distinctiveFeatures: { type: 'array', items: { type: 'string' } },
+                typicalAttire: { type: 'string' },
+              },
+            },
+            personality: {
+              type: 'object',
+              required: ['coreTraits'],
+              properties: {
+                coreTraits: { type: 'array', items: { type: 'string' } },
+                motivations: { type: 'array', items: { type: 'string' } },
+                fears: { type: 'array', items: { type: 'string' } },
+                speechPatterns: { type: 'string' },
+                quirks: { type: 'array', items: { type: 'string' } },
+              },
+            },
+            visualTags: { type: 'array', items: { type: 'string' } },
+            backstory: { type: 'string' },
+            relationships: { type: 'object', additionalProperties: { type: 'string' } },
+            isProtagonist: { type: 'boolean' },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const character = await createCharacter(request.body);
+        request.log.info({ characterId: character.id }, 'Character created');
+        return reply.status(201).send(character);
+      } catch (error) {
+        request.log.error({ error }, 'Character creation failed');
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return reply.status(500).send({
+          error: 'CHARACTER_CREATION_FAILED',
+          message: errorMessage,
+        });
+      }
+    }
+  );
+
+  // Get all active characters
+  fastify.get('/characters', async (request, reply) => {
+    try {
+      const characters = await getActiveCharacters();
+      return reply.send({ characters, count: characters.length });
+    } catch (error) {
+      request.log.error({ error }, 'Failed to get characters');
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return reply.status(500).send({
+        error: 'GET_CHARACTERS_FAILED',
+        message: errorMessage,
+      });
+    }
+  });
+
+  // Get character by ID
+  fastify.get<{ Params: { characterId: string } }>(
+    '/characters/:characterId',
+    async (request, reply) => {
+      try {
+        const { characterId } = request.params;
+        const character = await getCharacterById(characterId);
+        if (!character) {
+          return reply.status(404).send({
+            error: 'NOT_FOUND',
+            message: `Character with ID ${characterId} not found`,
+          });
+        }
+        return reply.send(character);
+      } catch (error) {
+        request.log.error({ error }, 'Failed to get character');
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return reply.status(500).send({
+          error: 'GET_CHARACTER_FAILED',
+          message: errorMessage,
+        });
+      }
+    }
+  );
 
   // --------------------------------------------------------------------------
   // Create Issue Endpoint
