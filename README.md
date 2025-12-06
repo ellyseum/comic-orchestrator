@@ -5,7 +5,7 @@ An AI-powered comic book generation engine that orchestrates multiple LLM agents
 [![Node.js](https://img.shields.io/badge/Node.js-20+-green.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue.svg)](https://www.typescriptlang.org/)
 [![Vitest](https://img.shields.io/badge/Tested%20with-Vitest-yellow.svg)](https://vitest.dev/)
-[![License](https://img.shields.io/badge/License-MIT-purple.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-purple.svg)](LICENSE)
 
 ## Overview
 
@@ -302,4 +302,4 @@ pnpm test:shared -- --coverage
 
 ## License
 
-MIT © [Ellyseum](https://github.com/ellyseum)
+This work is licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) © [Ellyseum](https://github.com/ellyseum)
