@@ -36,3 +36,6 @@ export {
   type EmbeddingTaskType,
   type JsonSchema,
 } from './llm/index.js';
+
+// Brain Agent Types
+export * from './types/brain.js';

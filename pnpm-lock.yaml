@@ -49,6 +49,16 @@ importers:
         specifier: ^5.3.0
         version: 5.9.3
 
+  services/llm-agents:
+    dependencies:
+      '@comic-orchestrator/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+    devDependencies:
+      typescript:
+        specifier: ^5.3.0
+        version: 5.9.3
+
   services/vector-store:
     dependencies:
       '@comic-orchestrator/shared':

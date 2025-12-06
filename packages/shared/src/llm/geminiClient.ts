@@ -36,8 +36,8 @@ export interface GenerateTextOptions {
 }
 
 export interface GenerateJsonOptions<_T = unknown> extends GenerateTextOptions {
-  /** JSON schema describing the expected output structure */
-  jsonSchema: JsonSchema;
+  /** JSON schema describing the expected output structure (optional - can rely on system prompt) */
+  jsonSchema?: JsonSchema;
 }
 
 export interface EmbedTextOptions {
@@ -222,10 +222,15 @@ export class GeminiClient {
     const model = options.model ?? this.config.textModel;
     const url = `${this.config.baseUrl}/models/${model}:generateContent?key=${this.config.apiKey}`;
 
-    const request = this.buildGenerateRequest(options, {
+    const generationConfig: Record<string, unknown> = {
       responseMimeType: 'application/json',
-      responseSchema: options.jsonSchema,
-    });
+    };
+
+    if (options.jsonSchema) {
+      generationConfig.responseSchema = options.jsonSchema;
+    }
+
+    const request = this.buildGenerateRequest(options, generationConfig);
 
     const response = await this.makeRequest<GeminiGenerateResponse>(url, request);
     const text = this.extractTextFromResponse(response);
