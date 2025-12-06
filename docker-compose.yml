@@ -1,0 +1,60 @@
+services:
+  # ============================================================================
+  # PostgreSQL Database
+  # ============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: comic-postgres
+    environment:
+      POSTGRES_USER: comic
+      POSTGRES_PASSWORD: comic_dev_password
+      POSTGRES_DB: comic_orchestrator
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U comic -d comic_orchestrator"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - comic-network
+
+  # ============================================================================
+  # Qdrant Vector Database
+  # ============================================================================
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: comic-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__SERVICE__GRPC_PORT: 6334
+    networks:
+      - comic-network
+
+  # ============================================================================
+  # Redis (for task queues - optional for now)
+  # ============================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: comic-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - comic-network
+
+volumes:
+  postgres_data:
+  qdrant_data:
+  redis_data:
+
+networks:
+  comic-network:
+    driver: bridge

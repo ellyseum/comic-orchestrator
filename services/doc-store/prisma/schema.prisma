@@ -1,0 +1,336 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// CHARACTER MODELS
+// ============================================================================
+
+model Character {
+  id          String   @id @default(uuid())
+  name        String
+  aliases     String[] @default([])
+  
+  // Visual identity
+  appearance  Json     // Structured description for art prompts
+  visualTags  String[] @default([]) // Consistent visual elements
+  
+  // Personality & behavior
+  personality Json     // Traits, mannerisms, speech patterns
+  backstory   String?  @db.Text
+  
+  // Relationships to other characters
+  relationships Json?  // { characterId: relationshipDescription }
+  
+  // Metadata
+  isProtagonist Boolean @default(false)
+  isActive      Boolean @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // Relations
+  memories      CharacterMemory[]
+  dialogueLines DialogueLine[]
+  panelAppearances PanelCharacter[]
+  
+  @@index([name])
+  @@index([isActive])
+}
+
+model CharacterMemory {
+  id          String   @id @default(uuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  
+  // Memory content
+  content     String   @db.Text
+  summary     String?  // Short version for context building
+  
+  // Memory classification
+  memoryType  MemoryType
+  importance  Int      @default(5) // 1-10 scale
+  emotional   String?  // Emotional tone/impact
+  
+  // Temporal context
+  issueId     String?
+  issue       Issue?   @relation(fields: [issueId], references: [id])
+  pageNumber  Int?
+  
+  // Vector store reference
+  vectorId    String?  @unique // Reference to Qdrant point ID
+  
+  // Metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([characterId])
+  @@index([memoryType])
+  @@index([importance])
+  @@index([issueId])
+}
+
+enum MemoryType {
+  EXPERIENCE      // Something that happened to the character
+  RELATIONSHIP    // Interaction/bond with another character
+  KNOWLEDGE       // Facts the character learned
+  EMOTION         // Significant emotional moment
+  DECISION        // Important choice made
+  TRAUMA          // Negative impactful event
+  ACHIEVEMENT     // Success or milestone
+}
+
+// ============================================================================
+// COMIC STRUCTURE MODELS
+// ============================================================================
+
+model Issue {
+  id           String   @id @default(uuid())
+  issueNumber  Int
+  title        String
+  
+  // Story content
+  premise      String   @db.Text  // Original user input
+  synopsis     String?  @db.Text  // Generated story summary
+  outline      Json?    // Structured story beats
+  themes       String[] @default([])
+  
+  // Generation metadata
+  status       IssueStatus @default(DRAFT)
+  generatedAt  DateTime?
+  
+  // Metadata
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  pages        Page[]
+  memories     CharacterMemory[]
+  
+  @@unique([issueNumber])
+  @@index([status])
+}
+
+enum IssueStatus {
+  DRAFT
+  OUTLINING
+  GENERATING_PAGES
+  GENERATING_ART_PROMPTS
+  COMPLETE
+  ERROR
+}
+
+model Page {
+  id          String   @id @default(uuid())
+  issueId     String
+  issue       Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  
+  pageNumber  Int
+  
+  // Layout information
+  layoutId    String?
+  layout      Layout?  @relation(fields: [layoutId], references: [id])
+  layoutData  Json?    // Computed layout with panel positions
+  
+  // Scene context
+  sceneDescription String? @db.Text
+  mood             String?
+  timeOfDay        String?
+  location         String?
+  
+  // Generation status
+  status      PageStatus @default(PENDING)
+  
+  // Metadata
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  panels      Panel[]
+  
+  @@unique([issueId, pageNumber])
+  @@index([issueId])
+  @@index([status])
+}
+
+enum PageStatus {
+  PENDING
+  LAYOUT_ASSIGNED
+  PANELS_GENERATED
+  DIALOGUE_COMPLETE
+  ART_PROMPTS_READY
+  COMPLETE
+}
+
+model Layout {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  
+  // Layout definition
+  panelCount  Int
+  gridTemplate Json    // CSS grid-like template definition
+  panelSlots  Json     // Array of panel position/size definitions
+  
+  // Usage hints
+  pacing      String?  // "action", "dialogue", "establishing", etc.
+  mood        String?  // Suggested mood this layout works for
+  
+  // Metadata
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  
+  // Relations
+  pages       Page[]
+  
+  @@index([panelCount])
+  @@index([pacing])
+}
+
+model Panel {
+  id          String   @id @default(uuid())
+  pageId      String
+  page        Page     @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  
+  panelNumber Int      // Order within page
+  slotId      String?  // Reference to layout slot
+  
+  // Visual content
+  sceneDescription String  @db.Text
+  cameraAngle      String? // "wide", "close-up", "bird's eye", etc.
+  shotType         String? // "establishing", "reaction", "action", etc.
+  
+  // Art generation
+  artPrompt        String? @db.Text // Final prompt for image generation
+  artPromptMeta    Json?   // Structured prompt components
+  
+  // Panel state
+  status           PanelStatus @default(PENDING)
+  
+  // Metadata
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  // Relations
+  characters       PanelCharacter[]
+  dialogueLines    DialogueLine[]
+  letteringInstructions LetteringInstruction[]
+  
+  @@unique([pageId, panelNumber])
+  @@index([pageId])
+  @@index([status])
+}
+
+enum PanelStatus {
+  PENDING
+  SCENE_DESCRIBED
+  DIALOGUE_ADDED
+  LETTERING_PLANNED
+  ART_PROMPT_GENERATED
+  COMPLETE
+}
+
+// Junction table for characters appearing in panels
+model PanelCharacter {
+  id          String    @id @default(uuid())
+  panelId     String
+  panel       Panel     @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  
+  // Character state in this panel
+  expression  String?   // Emotional expression
+  pose        String?   // Body language
+  position    String?   // "foreground", "background", "left", "right", etc.
+  action      String?   // What they're doing
+  
+  @@unique([panelId, characterId])
+  @@index([panelId])
+  @@index([characterId])
+}
+
+// ============================================================================
+// DIALOGUE & LETTERING MODELS
+// ============================================================================
+
+model DialogueLine {
+  id          String    @id @default(uuid())
+  panelId     String
+  panel       Panel     @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  
+  // Speaker
+  characterId String?
+  character   Character? @relation(fields: [characterId], references: [id])
+  speakerType SpeakerType @default(CHARACTER)
+  
+  // Content
+  lineOrder   Int       // Order within panel
+  text        String    @db.Text
+  subtext     String?   // Underlying meaning/emotion
+  
+  // Delivery
+  deliveryStyle String? // "whisper", "shout", "thought", etc.
+  emotion       String?
+  
+  // Metadata
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  letteringInstruction LetteringInstruction?
+  
+  @@unique([panelId, lineOrder])
+  @@index([panelId])
+  @@index([characterId])
+}
+
+enum SpeakerType {
+  CHARACTER
+  NARRATOR
+  CAPTION
+  SFX
+  INTERNAL_MONOLOGUE
+}
+
+model LetteringInstruction {
+  id             String   @id @default(uuid())
+  panelId        String
+  panel          Panel    @relation(fields: [panelId], references: [id], onDelete: Cascade)
+  dialogueLineId String?  @unique
+  dialogueLine   DialogueLine? @relation(fields: [dialogueLineId], references: [id])
+  
+  // Lettering type
+  elementType    LetteringElement
+  
+  // Positioning
+  position       Json     // { x, y, anchor, tailDirection }
+  
+  // Styling
+  bubbleStyle    String?  // "speech", "thought", "burst", "whisper", etc.
+  fontStyle      String?  // "normal", "bold", "italic", "hand-drawn", etc.
+  fontSize       String?  // "small", "medium", "large", "xl"
+  emphasis       Json?    // Words to emphasize and how
+  
+  // SFX specific
+  sfxText        String?
+  sfxStyle       Json?    // Visual style for sound effects
+  
+  // Metadata
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  @@index([panelId])
+}
+
+enum LetteringElement {
+  SPEECH_BUBBLE
+  THOUGHT_BUBBLE
+  CAPTION_BOX
+  SFX
+  TITLE
+  SUBTITLE
+}
