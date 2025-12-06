@@ -4,6 +4,15 @@
 
 // Character
 export * as characterRepository from './characterRepository.js';
+export {
+  createCharacter,
+  getCharacterById,
+  getCharacterByName,
+  getActiveCharacters,
+  getCharactersByIds,
+  updateCharacter,
+  deleteCharacter,
+} from './characterRepository.js';
 export type {
   CreateCharacterInput,
   UpdateCharacterInput,
@@ -14,6 +23,19 @@ export type {
 
 // Character Memory
 export * as characterMemoryRepository from './characterMemoryRepository.js';
+export {
+  createMemory,
+  getMemoryById,
+  getMemoriesForCharacter,
+  getMemoriesWithFilters,
+  getImportantMemories,
+  getRecentMemories,
+  updateMemory,
+  setMemoryVectorId,
+  deleteMemory,
+  getMemoriesFromIssue,
+  getMemoryIdsByVectorIds,
+} from './characterMemoryRepository.js';
 export type {
   CreateMemoryInput,
   UpdateMemoryInput,
@@ -23,6 +45,14 @@ export type {
 
 // Issue
 export * as issueRepository from './issueRepository.js';
+export {
+  createIssue,
+  getIssueById,
+  getAllIssues,
+  getIssuesByStatus,
+  updateIssue,
+  deleteIssue,
+} from './issueRepository.js';
 export type {
   CreateIssueInput,
   UpdateIssueInput,
@@ -31,6 +61,13 @@ export type {
 
 // Page
 export * as pageRepository from './pageRepository.js';
+export {
+  createPage,
+  getPageById,
+  getPagesForIssue,
+  updatePage,
+  deletePage,
+} from './pageRepository.js';
 export type {
   CreatePageInput,
   UpdatePageInput,
@@ -39,6 +76,13 @@ export type {
 
 // Panel
 export * as panelRepository from './panelRepository.js';
+export {
+  createPanel,
+  getPanelById,
+  getPanelsForPage,
+  updatePanel,
+  deletePanel,
+} from './panelRepository.js';
 export type {
   CreatePanelInput,
   UpdatePanelInput,
