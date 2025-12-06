@@ -49,6 +49,7 @@ You DO NOT:
 
 You MAY:
 - Infer feelings and relationship labels that are strongly implied by the provided memories.
+- If no memories are provided for a character, infer emotional state and relationships from their personality traits and backstory.
 
 GENERAL RULES:
 - Always respond with a single VALID JSON object.

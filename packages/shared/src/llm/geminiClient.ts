@@ -219,30 +219,56 @@ export class GeminiClient {
    * Generate structured JSON output from the model
    */
   async generateJson<T>(options: GenerateJsonOptions<T>): Promise<T> {
-    const model = options.model ?? this.config.textModel;
-    const url = `${this.config.baseUrl}/models/${model}:generateContent?key=${this.config.apiKey}`;
+    const maxRetries = 3;
+    let lastError: Error;
 
-    const generationConfig: Record<string, unknown> = {
-      responseMimeType: 'application/json',
-    };
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const model = options.model ?? this.config.textModel;
+        const url = `${this.config.baseUrl}/models/${model}:generateContent?key=${this.config.apiKey}`;
 
-    if (options.jsonSchema) {
-      generationConfig.responseSchema = options.jsonSchema;
+        const generationConfig: Record<string, unknown> = {
+          responseMimeType: 'application/json',
+        };
+
+        if (options.jsonSchema) {
+          generationConfig.responseSchema = options.jsonSchema;
+        }
+
+        const request = this.buildGenerateRequest(options, generationConfig);
+
+        const response = await this.makeRequest<GeminiGenerateResponse>(url, request);
+        const text = this.extractTextFromResponse(response);
+
+        try {
+          return JSON.parse(text) as T;
+        } catch (error) {
+          throw new GeminiJsonParseError(
+            `Failed to parse JSON response: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            text
+          );
+        }
+      } catch (error) {
+        lastError = error as Error;
+        
+        // Retry on specific errors
+        if (error instanceof GeminiError && 
+            (error.message.includes('No content parts') || 
+             error.message.includes('No candidate') ||
+             error.code === 500)) {
+          if (attempt < maxRetries) {
+            console.warn(`   ⚠️ Gemini API error (attempt ${attempt}/${maxRetries}): ${error.message}. Retrying...`);
+            await new Promise(resolve => setTimeout(resolve, 1000 * attempt)); // Exponential backoff
+            continue;
+          }
+        }
+        
+        // Don't retry other errors
+        break;
+      }
     }
 
-    const request = this.buildGenerateRequest(options, generationConfig);
-
-    const response = await this.makeRequest<GeminiGenerateResponse>(url, request);
-    const text = this.extractTextFromResponse(response);
-
-    try {
-      return JSON.parse(text) as T;
-    } catch (error) {
-      throw new GeminiJsonParseError(
-        `Failed to parse JSON response: ${error instanceof Error ? error.message : 'Unknown error'}`,
-        text
-      );
-    }
+    throw lastError!;
   }
 
   // --------------------------------------------------------------------------

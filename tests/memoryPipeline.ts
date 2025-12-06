@@ -18,6 +18,7 @@
  *   GEMINI_API_KEY=your-key DATABASE_URL=your-db-url npx tsx scripts/testMemoryPipeline.ts
  */
 
+import 'dotenv/config';
 import { randomUUID } from 'crypto';
 
 // ============================================================================

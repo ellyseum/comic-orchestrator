@@ -28,6 +28,9 @@ async function main() {
   }
   console.log('✅ Environment variables validated\n');
 
+  // Increase timeout for slower API calls
+  process.env.GEMINI_TIMEOUT_MS = '180000';
+
   // Initialize orchestrator (it handles its own dependencies)
   console.log('📦 Initializing orchestrator...');
   const orchestrator = new OrchestratorService();

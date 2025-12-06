@@ -9,6 +9,7 @@
  *   source .env && npx tsx scripts/testGeminiClient.ts
  */
 
+import 'dotenv/config';
 import { GeminiClient, GeminiError, type JsonSchema } from '../packages/shared/src/index.js';
 
 // ============================================================================

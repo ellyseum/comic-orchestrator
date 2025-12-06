@@ -102,6 +102,7 @@ async function main() {
     // Override environment for the test
     process.env.DATABASE_URL = TEST_CONFIG.DATABASE_URL;
     process.env.QDRANT_URL = TEST_CONFIG.QDRANT_URL;
+    process.env.GEMINI_TIMEOUT_MS = '180000';
 
     // Dynamic imports after env is set
     const { createCharacter, getIssueById, getPagesForIssue, getPanelWithDetails, getPanelsForPage } = await import('../services/doc-store/dist/index.js');
