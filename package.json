@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bootstrap": "./scripts/bootstrap.sh",
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
     "build:shared": "pnpm --filter @comic-orchestrator/shared build",
