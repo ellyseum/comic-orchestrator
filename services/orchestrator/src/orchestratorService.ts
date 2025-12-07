@@ -41,6 +41,7 @@ import {
   runLetteringEngine,
   runPanelArtPromptGenerator,
   runCharacterMemoryWriter,
+  runPanelImageGenerator,
 } from '@comic-orchestrator/llm-agents';
 
 import {
@@ -54,6 +55,11 @@ import {
   getCharacterById,
   createMemory,
   setMemoryVectorId,
+  getPanelById,
+  getPanelsAwaitingImage,
+  updatePanelImage,
+  markPanelImageGenerating,
+  markPanelImageFailed,
 } from '@comic-orchestrator/doc-store';
 
 import {
@@ -82,6 +88,23 @@ interface PanelGenerationResult {
   dialoguePlan: PanelDialoguePlan;
   letteringPlan: LetteringPlan;
   artPromptPlan: PanelArtPromptPlan;
+}
+
+export interface GenerateIssueImagesResult {
+  generated: number;
+  failed: number;
+  panelResults: Array<{
+    panelId: string;
+    success: boolean;
+    imageUrl?: string;
+    error?: string;
+  }>;
+}
+
+export interface RegeneratePanelImageResult {
+  success: boolean;
+  imageUrl?: string;
+  error?: string;
 }
 
 // ============================================================================
@@ -698,6 +721,123 @@ export class OrchestratorService {
       subtitle: 'SUBTITLE',
     };
     return mapping[bubbleType.toLowerCase()] ?? 'SPEECH_BUBBLE';
+  }
+
+  // --------------------------------------------------------------------------
+  // Image Generation Methods
+  // --------------------------------------------------------------------------
+
+  /**
+   * Generate images for all panels in an issue that have art prompts
+   */
+  async generateIssueImages(issueId: string): Promise<GenerateIssueImagesResult> {
+    console.log(`\n🖼️ Starting image generation for issue ${issueId}...`);
+
+    const panels = await getPanelsAwaitingImage(issueId);
+    console.log(`   Found ${panels.length} panels awaiting image generation`);
+
+    const results: GenerateIssueImagesResult['panelResults'] = [];
+    let generated = 0;
+    let failed = 0;
+
+    // Process panels sequentially to avoid rate limits
+    for (const panel of panels) {
+      try {
+        // Mark as generating
+        await markPanelImageGenerating(panel.id);
+
+        // Parse art prompt metadata
+        const meta = panel.artPromptMeta as {
+          negative_prompt?: string;
+          tone_tags?: string[];
+          style_tags?: string[];
+        } | null;
+
+        const imageResult = await runPanelImageGenerator({
+          panelId: panel.id,
+          positivePrompt: panel.artPrompt!,
+          negativePrompt: meta?.negative_prompt,
+          aspectRatio: '4:3',
+          styleHints: {
+            style: 'comic book',
+          },
+        });
+
+        // Update panel with image data
+        await updatePanelImage(panel.id, {
+          imageUrl: imageResult.imageUrl,
+          imageStoragePath: imageResult.storagePath,
+          imageMimeType: imageResult.mimeType,
+          imageGeneratedAt: imageResult.generatedAt,
+        });
+
+        results.push({ panelId: panel.id, success: true, imageUrl: imageResult.imageUrl });
+        generated++;
+
+        // Rate limiting delay between images (1 second)
+        await this.sleep(1000);
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        console.error(`   ❌ Failed to generate image for panel ${panel.id}: ${errorMessage}`);
+
+        await markPanelImageFailed(panel.id);
+        results.push({ panelId: panel.id, success: false, error: errorMessage });
+        failed++;
+      }
+    }
+
+    console.log(`✅ Image generation complete: ${generated} generated, ${failed} failed`);
+
+    return { generated, failed, panelResults: results };
+  }
+
+  /**
+   * Regenerate image for a single panel
+   */
+  async regeneratePanelImage(panelId: string): Promise<RegeneratePanelImageResult> {
+    const panel = await getPanelById(panelId);
+    if (!panel) {
+      return { success: false, error: `Panel not found: ${panelId}` };
+    }
+    if (!panel.artPrompt) {
+      return { success: false, error: `Panel has no art prompt: ${panelId}` };
+    }
+
+    try {
+      await markPanelImageGenerating(panel.id);
+
+      const meta = panel.artPromptMeta as { negative_prompt?: string } | null;
+      const newVariant = (panel.imageVariant ?? 0) + 1;
+
+      const imageResult = await runPanelImageGenerator({
+        panelId: panel.id,
+        positivePrompt: panel.artPrompt,
+        negativePrompt: meta?.negative_prompt,
+        aspectRatio: '4:3',
+        variant: newVariant,
+      });
+
+      await updatePanelImage(panel.id, {
+        imageUrl: imageResult.imageUrl,
+        imageStoragePath: imageResult.storagePath,
+        imageMimeType: imageResult.mimeType,
+        imageGeneratedAt: imageResult.generatedAt,
+        imageVariant: newVariant,
+      });
+
+      return { success: true, imageUrl: imageResult.imageUrl };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      await markPanelImageFailed(panel.id);
+      return { success: false, error: errorMessage };
+    }
+  }
+
+  /**
+   * Sleep for a given number of milliseconds
+   */
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }
 

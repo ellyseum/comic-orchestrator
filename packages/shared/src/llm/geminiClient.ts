@@ -65,6 +65,38 @@ export type EmbeddingTaskType =
   | 'CLASSIFICATION'
   | 'CLUSTERING';
 
+// ============================================================================
+// Image Generation Types
+// ============================================================================
+
+export interface GenerateImageOptions {
+  /** The prompt describing the image to generate */
+  prompt: string;
+  /** Negative prompt - elements to avoid */
+  negativePrompt?: string;
+  /** Number of images to generate (1-4) */
+  numberOfImages?: number;
+  /** Aspect ratio: "1:1", "3:4", "4:3", "9:16", "16:9" */
+  aspectRatio?: '1:1' | '3:4' | '4:3' | '9:16' | '16:9';
+  /** Model to use */
+  model?: string;
+  /** Safety filter level */
+  safetyFilterLevel?: 'BLOCK_LOW_AND_ABOVE' | 'BLOCK_MEDIUM_AND_ABOVE' | 'BLOCK_ONLY_HIGH';
+  /** Person generation setting */
+  personGeneration?: 'DONT_ALLOW' | 'ALLOW_ADULT';
+}
+
+export interface GeneratedImage {
+  /** Base64-encoded image data */
+  imageData: string;
+  /** MIME type (image/png or image/jpeg) */
+  mimeType: string;
+}
+
+export interface GenerateImageResult {
+  images: GeneratedImage[];
+}
+
 export interface JsonSchema {
   type: string;
   properties?: Record<string, JsonSchema>;
@@ -147,6 +179,25 @@ interface GeminiErrorResponse {
     message: string;
     status: string;
   };
+}
+
+// Gemini Imagen API types
+interface GeminiImageGenerateRequest {
+  instances: Array<{ prompt: string }>;
+  parameters: {
+    sampleCount?: number;
+    aspectRatio?: string;
+    negativePrompt?: string;
+    safetyFilterLevel?: string;
+    personGeneration?: string;
+  };
+}
+
+interface GeminiImageGenerateResponse {
+  predictions?: Array<{
+    bytesBase64Encoded: string;
+    mimeType: string;
+  }>;
 }
 
 // ============================================================================
@@ -313,6 +364,48 @@ export class GeminiClient {
 
     const response = await this.makeRequest<GeminiBatchEmbedResponse>(url, request);
     return response.embeddings.map((e) => e.values);
+  }
+
+  // --------------------------------------------------------------------------
+  // Image Generation
+  // --------------------------------------------------------------------------
+
+  /**
+   * Generate images using Gemini Imagen 3
+   * Uses the generativelanguage API endpoint for image generation
+   */
+  async generateImage(options: GenerateImageOptions): Promise<GenerateImageResult> {
+    const model = options.model ?? 'imagen-3.0-generate-002';
+    const url = `${this.config.baseUrl}/models/${model}:predict?key=${this.config.apiKey}`;
+
+    const request: GeminiImageGenerateRequest = {
+      instances: [{ prompt: options.prompt }],
+      parameters: {
+        sampleCount: options.numberOfImages ?? 1,
+        aspectRatio: options.aspectRatio ?? '4:3',
+        negativePrompt: options.negativePrompt,
+        safetyFilterLevel: options.safetyFilterLevel ?? 'BLOCK_MEDIUM_AND_ABOVE',
+        personGeneration: options.personGeneration ?? 'ALLOW_ADULT',
+      },
+    };
+
+    // Clean up undefined parameters
+    if (!request.parameters.negativePrompt) {
+      delete request.parameters.negativePrompt;
+    }
+
+    const response = await this.makeRequest<GeminiImageGenerateResponse>(url, request);
+
+    if (!response.predictions || response.predictions.length === 0) {
+      throw new GeminiError('No images generated - response contained no predictions');
+    }
+
+    return {
+      images: response.predictions.map((p) => ({
+        imageData: p.bytesBase64Encoded,
+        mimeType: p.mimeType ?? 'image/png',
+      })),
+    };
   }
 
   // --------------------------------------------------------------------------

@@ -208,6 +208,13 @@ model Panel {
   artPrompt        String? @db.Text // Final prompt for image generation
   artPromptMeta    Json?   // Structured prompt components
   
+  // Generated image fields
+  imageUrl         String?  // Public URL to the generated image
+  imageStoragePath String?  // Internal storage path
+  imageMimeType    String?  // "image/png" or "image/jpeg"
+  imageGeneratedAt DateTime? // When the image was generated
+  imageVariant     Int      @default(0) // For regeneration tracking
+  
   // Panel state
   status           PanelStatus @default(PENDING)
   
@@ -231,6 +238,9 @@ enum PanelStatus {
   DIALOGUE_ADDED
   LETTERING_PLANNED
   ART_PROMPT_GENERATED
+  IMAGE_GENERATING    // Image generation in progress
+  IMAGE_GENERATED     // Image successfully generated
+  IMAGE_FAILED        // Image generation failed
   COMPLETE
 }
 

@@ -301,6 +301,96 @@ export async function createServer(): Promise<FastifyInstance> {
   );
 
   // --------------------------------------------------------------------------
+  // Image Generation Endpoints
+  // --------------------------------------------------------------------------
+
+  /**
+   * POST /issues/:issueId/generate-images
+   * Trigger image generation for all panels in an issue
+   */
+  fastify.post<{ Params: { issueId: string } }>(
+    '/issues/:issueId/generate-images',
+    async (request, reply) => {
+      const { issueId } = request.params;
+
+      try {
+        const orchestrator = getOrchestrator();
+        const result = await orchestrator.generateIssueImages(issueId);
+
+        return reply.send({
+          issueId,
+          generated: result.generated,
+          failed: result.failed,
+          panels: result.panelResults,
+        });
+      } catch (error) {
+        request.log.error({ error }, 'Image generation failed');
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return reply.status(500).send({
+          error: 'IMAGE_GENERATION_FAILED',
+          message: errorMessage,
+        });
+      }
+    }
+  );
+
+  /**
+   * POST /panels/:panelId/regenerate-image
+   * Regenerate image for a single panel
+   */
+  fastify.post<{ Params: { panelId: string } }>(
+    '/panels/:panelId/regenerate-image',
+    async (request, reply) => {
+      const { panelId } = request.params;
+
+      try {
+        const orchestrator = getOrchestrator();
+        const result = await orchestrator.regeneratePanelImage(panelId);
+
+        if (result.success) {
+          return reply.send({ panelId, imageUrl: result.imageUrl });
+        } else {
+          return reply.status(500).send({
+            error: 'REGENERATION_FAILED',
+            message: result.error,
+          });
+        }
+      } catch (error) {
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return reply.status(500).send({
+          error: 'REGENERATION_FAILED',
+          message: errorMessage,
+        });
+      }
+    }
+  );
+
+  /**
+   * GET /images/:filename
+   * Serve generated images (for local storage)
+   */
+  fastify.get<{ Params: { filename: string } }>(
+    '/images/:filename',
+    async (request, reply) => {
+      const { filename } = request.params;
+      const imagePath = `./generated-images/${filename}`;
+
+      try {
+        const fs = await import('fs/promises');
+        const buffer = await fs.readFile(imagePath);
+        const mimeType = filename.endsWith('.png') ? 'image/png' : 'image/jpeg';
+
+        return reply
+          .header('Content-Type', mimeType)
+          .header('Cache-Control', 'public, max-age=31536000')
+          .send(buffer);
+      } catch {
+        return reply.status(404).send({ error: 'NOT_FOUND', message: 'Image not found' });
+      }
+    }
+  );
+
+  // --------------------------------------------------------------------------
   // Error Handler
   // --------------------------------------------------------------------------
 

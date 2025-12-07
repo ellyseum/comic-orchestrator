@@ -85,9 +85,16 @@ export {
   getPanelsForPage,
   updatePanel,
   deletePanel,
+  updatePanelImage,
+  markPanelImageGenerating,
+  markPanelImageFailed,
+  getPanelsAwaitingImage,
+  getPanelsWithImages,
+  getFailedImagePanels,
 } from './panelRepository.js';
 export type {
   CreatePanelInput,
   UpdatePanelInput,
   PanelWithDetails,
+  UpdatePanelImageInput,
 } from './panelRepository.js';

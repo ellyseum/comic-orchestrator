@@ -245,3 +245,105 @@ export async function removeCharacterFromPanel(
     },
   });
 }
+
+// ============================================================================
+// Image Generation Functions
+// ============================================================================
+
+export interface UpdatePanelImageInput {
+  imageUrl: string;
+  imageStoragePath: string;
+  imageMimeType: string;
+  imageGeneratedAt: Date;
+  imageVariant?: number;
+}
+
+/**
+ * Update panel with generated image data
+ */
+export async function updatePanelImage(
+  panelId: string,
+  input: UpdatePanelImageInput
+): Promise<Panel> {
+  return prisma.panel.update({
+    where: { id: panelId },
+    data: {
+      imageUrl: input.imageUrl,
+      imageStoragePath: input.imageStoragePath,
+      imageMimeType: input.imageMimeType,
+      imageGeneratedAt: input.imageGeneratedAt,
+      imageVariant: input.imageVariant ?? 0,
+      status: 'IMAGE_GENERATED',
+    },
+  });
+}
+
+/**
+ * Mark panel as image generation in progress
+ */
+export async function markPanelImageGenerating(panelId: string): Promise<Panel> {
+  return prisma.panel.update({
+    where: { id: panelId },
+    data: { status: 'IMAGE_GENERATING' },
+  });
+}
+
+/**
+ * Mark panel as image generation failed
+ */
+export async function markPanelImageFailed(panelId: string): Promise<Panel> {
+  return prisma.panel.update({
+    where: { id: panelId },
+    data: { status: 'IMAGE_FAILED' },
+  });
+}
+
+/**
+ * Get panels ready for image generation (have art prompts but no image)
+ */
+export async function getPanelsAwaitingImage(issueId: string): Promise<Panel[]> {
+  return prisma.panel.findMany({
+    where: {
+      page: { issueId },
+      status: 'ART_PROMPT_GENERATED',
+      artPrompt: { not: null },
+    },
+    orderBy: [
+      { page: { pageNumber: 'asc' } },
+      { panelNumber: 'asc' },
+    ],
+  });
+}
+
+/**
+ * Get panels with generated images for an issue
+ */
+export async function getPanelsWithImages(issueId: string): Promise<Panel[]> {
+  return prisma.panel.findMany({
+    where: {
+      page: { issueId },
+      status: 'IMAGE_GENERATED',
+      imageUrl: { not: null },
+    },
+    orderBy: [
+      { page: { pageNumber: 'asc' } },
+      { panelNumber: 'asc' },
+    ],
+  });
+}
+
+/**
+ * Get failed image generation panels for an issue
+ */
+export async function getFailedImagePanels(issueId: string): Promise<Panel[]> {
+  return prisma.panel.findMany({
+    where: {
+      page: { issueId },
+      status: 'IMAGE_FAILED',
+    },
+    orderBy: [
+      { page: { pageNumber: 'asc' } },
+      { panelNumber: 'asc' },
+    ],
+  });
+}

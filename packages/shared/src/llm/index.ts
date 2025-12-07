@@ -18,4 +18,7 @@ export {
   type EmbedBatchOptions,
   type EmbeddingTaskType,
   type JsonSchema,
+  type GenerateImageOptions,
+  type GeneratedImage,
+  type GenerateImageResult,
 } from './geminiClient.js';

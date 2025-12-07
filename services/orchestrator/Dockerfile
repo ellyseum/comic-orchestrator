@@ -83,6 +83,9 @@ COPY --from=builder /app/services/vector-store/dist ./services/vector-store/dist
 COPY --from=builder /app/services/llm-agents/dist ./services/llm-agents/dist
 COPY --from=builder /app/services/orchestrator/dist ./services/orchestrator/dist
 
+# Create directory for generated images
+RUN mkdir -p /app/generated-images
+
 # Set ownership
 RUN chown -R orchestrator:nodejs /app
 
@@ -96,6 +99,8 @@ EXPOSE 3000
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOST=0.0.0.0
+ENV IMAGE_LOCAL_PATH=/app/generated-images
+ENV IMAGE_STORAGE_TYPE=local
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \

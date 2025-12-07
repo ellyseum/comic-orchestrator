@@ -27,11 +27,23 @@ export interface ServiceConfig {
   nodeEnv: 'development' | 'production' | 'test';
 }
 
+export interface ImageStorageConfig {
+  /** Storage type: 'local' or 'gcs' (Google Cloud Storage) */
+  storageType: 'local' | 'gcs';
+  /** Local storage path (for local type) */
+  localPath: string;
+  /** GCS bucket name (for gcs type) */
+  gcsBucket?: string;
+  /** Base URL for serving images */
+  baseUrl: string;
+}
+
 export interface AppConfig {
   gemini: GeminiConfig;
   database: DatabaseConfig;
   vectorStore: VectorStoreConfig;
   service: ServiceConfig;
+  imageStorage: ImageStorageConfig;
 }
 
 function getEnvVar(name: string, defaultValue?: string): string {
@@ -108,6 +120,20 @@ export function loadServiceConfig(): ServiceConfig {
 }
 
 /**
+ * Load image storage configuration
+ */
+export function loadImageStorageConfig(): ImageStorageConfig {
+  const storageType = getEnvVarOptional('IMAGE_STORAGE_TYPE', 'local') as 'local' | 'gcs';
+  const port = getEnvVarNumber('PORT', 3000);
+  return {
+    storageType,
+    localPath: getEnvVarOptional('IMAGE_LOCAL_PATH', './generated-images'),
+    gcsBucket: process.env['GCS_IMAGE_BUCKET'],
+    baseUrl: getEnvVarOptional('IMAGE_BASE_URL', `http://localhost:${port}/images`),
+  };
+}
+
+/**
  * Load complete application configuration
  */
 export function loadConfig(): AppConfig {
@@ -116,6 +142,7 @@ export function loadConfig(): AppConfig {
     database: loadDatabaseConfig(),
     vectorStore: loadVectorStoreConfig(),
     service: loadServiceConfig(),
+    imageStorage: loadImageStorageConfig(),
   };
 }
 

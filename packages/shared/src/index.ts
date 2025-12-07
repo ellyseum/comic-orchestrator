@@ -9,6 +9,7 @@ export {
   loadDatabaseConfig,
   loadVectorStoreConfig,
   loadServiceConfig,
+  loadImageStorageConfig,
   getConfig,
   resetConfig,
   type AppConfig,
@@ -16,6 +17,7 @@ export {
   type DatabaseConfig,
   type VectorStoreConfig,
   type ServiceConfig,
+  type ImageStorageConfig,
 } from './config.js';
 
 // LLM Client
@@ -35,7 +37,19 @@ export {
   type EmbedBatchOptions,
   type EmbeddingTaskType,
   type JsonSchema,
+  type GenerateImageOptions,
+  type GeneratedImage,
+  type GenerateImageResult,
 } from './llm/index.js';
+
+// Storage
+export {
+  ImageStorageService,
+  getImageStorageService,
+  resetImageStorageService,
+  type StoredImage,
+  type StoreImageOptions,
+} from './storage/index.js';
 
 // Brain Agent Types
 export * from './types/brain.js';

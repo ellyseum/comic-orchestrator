@@ -47,6 +47,13 @@ export {
   PANEL_ART_PROMPT_SYSTEM_PROMPT,
 } from './panelArtPromptGenerator.js';
 
+// Panel Image Generator
+export {
+  runPanelImageGenerator,
+  type PanelImageGeneratorInput,
+  type PanelImageGeneratorOutput,
+} from './panelImageGenerator.js';
+
 // Character Memory Writer
 export {
   runCharacterMemoryWriter,
