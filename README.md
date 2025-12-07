@@ -72,32 +72,41 @@ Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI
 ```bash
 git clone https://github.com/ellyseum/comic-orchestrator.git
 cd comic-orchestrator
-pnpm install
 ```
 
-### 2. Environment Setup
+### 2. Bootstrap (Recommended)
+
+The bootstrap script handles all setup automatically:
 
 ```bash
+./scripts/bootstrap.sh
+# Or: pnpm bootstrap
+```
+
+This will:
+- Check prerequisites (Node.js 20+, pnpm 8+, Docker)
+- Create `.env` from `.env.example`
+- Install dependencies
+- Start Docker containers (PostgreSQL, Qdrant, Redis)
+- Run database migrations
+- Build all packages
+
+### 3. Manual Setup (Alternative)
+
+If you prefer manual setup:
+
+```bash
+pnpm install
 cp .env.example .env
 # Edit .env and add your GEMINI_API_KEY
-```
-
-### 3. Start Infrastructure
-
-```bash
-# Start PostgreSQL, Qdrant, and Redis
 pnpm docker:up
-
-# Run database migrations
 pnpm db:migrate
+pnpm build
 ```
 
-### 4. Build and Run
+### 4. Start the Service
 
 ```bash
-# Build all packages
-pnpm build
-
 # Start the orchestrator service
 pnpm --filter @comic-orchestrator/orchestrator start
 ```
@@ -136,8 +145,18 @@ Content-Type: application/json
 ### Get Issue
 
 ```http
-GET /issues/:id
+GET /issues/:issueId
 ```
+
+Returns the full issue with all details including pages, panels, characters, and dialogue.
+
+### List Issues
+
+```http
+GET /issues
+```
+
+Returns all issues with basic metadata.
 
 ### Health Check
 
@@ -317,6 +336,9 @@ pnpm test
 
 # With coverage
 pnpm test:shared -- --coverage
+
+# Bootstrap a fresh development environment
+pnpm bootstrap
 ```
 
 **Test Coverage:**

@@ -136,6 +136,7 @@ setup-secrets: check-gcp ## Create secrets in Secret Manager
 build: ## Build Docker images locally
 	@echo "$(CYAN)Building Docker images...$(RESET)"
 	docker build \
+		--platform linux/amd64 \
 		-f services/orchestrator/Dockerfile \
 		-t $(ORCHESTRATOR_SERVICE):$(IMAGE_TAG) \
 		-t $(ORCHESTRATOR_SERVICE):latest \
@@ -179,8 +180,8 @@ deploy: check-gcp ## Deploy to Cloud Run
 		--max-instances=$(CLOUD_RUN_MAX_INSTANCES) \
 		--concurrency=$(CLOUD_RUN_CONCURRENCY) \
 		--port=3000 \
-		--set-env-vars="NODE_ENV=production,HOST=0.0.0.0" \
-		--set-secrets="GEMINI_API_KEY=gemini-api-key:latest" \
+		--update-env-vars="NODE_ENV=production,HOST=0.0.0.0" \
+		--update-secrets="GEMINI_API_KEY=gemini-api-key:latest" \
 		--add-cloudsql-instances=$(CLOUD_SQL_CONNECTION) \
 		--vpc-connector=comic-vpc-connector \
 		--allow-unauthenticated \
@@ -364,9 +365,63 @@ test-gcp: check-gcp ## Test the deployed GCP Cloud Run service
 	echo "$(CYAN)Service URL: $$SERVICE_URL$(RESET)" && \
 	echo "" && \
 	echo "$(YELLOW)Testing health endpoint...$(RESET)" && \
-	curl -s "$$SERVICE_URL/health" | jq . && \
+	RESPONSE=$$(curl -s -w "\n%{http_code}" "$$SERVICE_URL/health") && \
+	HTTP_CODE=$$(echo "$$RESPONSE" | tail -n1) && \
+	BODY=$$(echo "$$RESPONSE" | sed '$$d') && \
+	echo "$$BODY" | jq . && \
+	if [ "$$HTTP_CODE" -ne 200 ]; then \
+		echo "$(RED)✗ Health check failed with status $$HTTP_CODE$(RESET)"; \
+		exit 1; \
+	fi && \
 	echo "" && \
 	echo "$(GREEN)✓ Health check passed$(RESET)"
+
+.PHONY: test-gcp-issues
+test-gcp-issues: check-gcp ## Test GCP issue list and retrieval endpoints
+	@echo "$(CYAN)Testing GCP issue endpoints...$(RESET)"
+	@SERVICE_URL=$$(gcloud run services describe $(ORCHESTRATOR_SERVICE) \
+		--region=$(GCP_REGION) \
+		--project=$(GCP_PROJECT) \
+		--format='value(status.url)') && \
+	echo "$(CYAN)Service URL: $$SERVICE_URL$(RESET)" && \
+	echo "" && \
+	echo "$(YELLOW)Testing GET /issues (list all issues)...$(RESET)" && \
+	RESPONSE=$$(curl -s -w "\n%{http_code}" "$$SERVICE_URL/issues") && \
+	HTTP_CODE=$$(echo "$$RESPONSE" | tail -n1) && \
+	BODY=$$(echo "$$RESPONSE" | sed '$$d') && \
+	echo "$$BODY" | jq . && \
+	if [ "$$HTTP_CODE" -ne 200 ]; then \
+		echo "$(RED)✗ Issue list endpoint failed with status $$HTTP_CODE$(RESET)"; \
+		exit 1; \
+	fi && \
+	echo "" && \
+	echo "$(GREEN)✓ Issue list endpoint passed$(RESET)"
+
+.PHONY: test-gcp-issue
+test-gcp-issue: check-gcp ## Test GCP get issue by ID endpoint (requires ISSUE_ID env var)
+	@if [ -z "$(ISSUE_ID)" ]; then \
+		echo "$(RED)Error: ISSUE_ID is not set$(RESET)"; \
+		echo "Usage: make test-gcp-issue ISSUE_ID=<uuid>"; \
+		exit 1; \
+	fi
+	@echo "$(CYAN)Testing GCP get issue endpoint...$(RESET)"
+	@SERVICE_URL=$$(gcloud run services describe $(ORCHESTRATOR_SERVICE) \
+		--region=$(GCP_REGION) \
+		--project=$(GCP_PROJECT) \
+		--format='value(status.url)') && \
+	echo "$(CYAN)Service URL: $$SERVICE_URL$(RESET)" && \
+	echo "" && \
+	echo "$(YELLOW)Testing GET /issues/$(ISSUE_ID)...$(RESET)" && \
+	RESPONSE=$$(curl -s -w "\n%{http_code}" "$$SERVICE_URL/issues/$(ISSUE_ID)") && \
+	HTTP_CODE=$$(echo "$$RESPONSE" | tail -n1) && \
+	BODY=$$(echo "$$RESPONSE" | sed '$$d') && \
+	echo "$$BODY" | jq . && \
+	if [ "$$HTTP_CODE" -ne 200 ]; then \
+		echo "$(RED)✗ Issue retrieval endpoint failed with status $$HTTP_CODE$(RESET)"; \
+		exit 1; \
+	fi && \
+	echo "" && \
+	echo "$(GREEN)✓ Issue retrieval endpoint passed$(RESET)"
 
 .PHONY: test-gcp-generate
 test-gcp-generate: check-gcp ## Test GCP service with a sample story generation (requires characters)

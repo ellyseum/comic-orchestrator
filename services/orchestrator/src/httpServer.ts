@@ -10,6 +10,8 @@ import {
   createCharacter, 
   getCharacterById, 
   getActiveCharacters,
+  getIssueWithDetails,
+  getAllIssues,
   type CreateCharacterInput 
 } from '@comic-orchestrator/doc-store';
 
@@ -265,7 +267,7 @@ export async function createServer(): Promise<FastifyInstance> {
   );
 
   // --------------------------------------------------------------------------
-  // Get Issue Status (placeholder for future implementation)
+  // Get Issue by ID
   // --------------------------------------------------------------------------
 
   fastify.get<{ Params: { issueId: string } }>(
@@ -273,12 +275,28 @@ export async function createServer(): Promise<FastifyInstance> {
     async (request: FastifyRequest<{ Params: { issueId: string } }>, reply: FastifyReply) => {
       const { issueId } = request.params;
       
-      // TODO: Implement issue retrieval from database
-      return reply.send({
-        issueId,
-        status: 'not_implemented',
-        message: 'Issue retrieval not yet implemented',
-      });
+      const issue = await getIssueWithDetails(issueId);
+      
+      if (!issue) {
+        return reply.status(404).send({
+          error: 'NOT_FOUND',
+          message: `Issue with id ${issueId} not found`,
+        });
+      }
+      
+      return reply.send(issue);
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // List All Issues
+  // --------------------------------------------------------------------------
+
+  fastify.get(
+    '/issues',
+    async (_request: FastifyRequest, reply: FastifyReply) => {
+      const issues = await getAllIssues();
+      return reply.send(issues);
     }
   );
 

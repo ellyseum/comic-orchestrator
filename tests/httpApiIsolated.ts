@@ -6,7 +6,7 @@
  * 1. Starts isolated test containers (PostgreSQL, Qdrant)
  * 2. Starts the HTTP server
  * 3. Tests all API endpoints via HTTP (same as GCP testing)
- * 4. Validates character creation, listing, and issue generation
+ * 4. Validates character creation, listing, issue generation, and issue retrieval
  * 
  * This test mirrors the GCP deployment testing workflow to ensure
  * local development matches production behavior.
@@ -320,8 +320,49 @@ async function main() {
     console.log(`     ID: ${createIssueResponse.data.issueId}`);
     console.log(`     Pages: ${createIssueResponse.data.pageCount}\n`);
 
-    // Test 9: Get Character 404
-    console.log('📋 Test 9: Get Non-existent Character');
+    const issueId = createIssueResponse.data.issueId;
+
+    // Test 9: List Issues
+    console.log('📋 Test 9: List Issues');
+    const listIssuesResponse = await apiRequest<Array<{ id: string; title: string }>>('GET', '/issues');
+    assertEqual(listIssuesResponse.ok, true, 'Should list issues successfully');
+    assert(Array.isArray(listIssuesResponse.data), 'Should return an array');
+    assertEqual(listIssuesResponse.data.length, 1, 'Should have 1 issue');
+    assertEqual(listIssuesResponse.data[0].id, issueId, 'Issue ID should match');
+    console.log('  ✅ Issues list returned successfully\n');
+
+    // Test 10: Get Issue by ID (with full details)
+    console.log('📋 Test 10: Get Issue by ID');
+    const getIssueResponse = await apiRequest<{ 
+      id: string; 
+      title: string;
+      pages: Array<{
+        id: string;
+        pageNumber: number;
+        panels: Array<{
+          id: string;
+          panelNumber: number;
+          dialogueLines: Array<{ id: string; text: string }>;
+        }>;
+      }>;
+    }>('GET', `/issues/${issueId}`);
+    assertEqual(getIssueResponse.ok, true, 'Should get issue successfully');
+    assertEqual(getIssueResponse.data.id, issueId, 'Issue ID should match');
+    assert(getIssueResponse.data.pages !== undefined, 'Should include pages');
+    assertEqual(getIssueResponse.data.pages.length, 2, 'Should have 2 pages');
+    assert(getIssueResponse.data.pages[0].panels !== undefined, 'Pages should include panels');
+    console.log(`  ✅ Issue retrieved with ${getIssueResponse.data.pages.length} pages`);
+    console.log(`     Page 1 has ${getIssueResponse.data.pages[0].panels.length} panels\n`);
+
+    // Test 11: Get Non-existent Issue
+    console.log('📋 Test 11: Get Non-existent Issue');
+    const issueNotFoundResponse = await apiRequest<{ error: string }>('GET', '/issues/non-existent-id');
+    assertEqual(issueNotFoundResponse.ok, false, 'Should return not found');
+    assertEqual(issueNotFoundResponse.status, 404, 'Should return 404');
+    console.log('  ✅ 404 returned for non-existent issue\n');
+
+    // Test 12: Get Non-existent Character
+    console.log('📋 Test 12: Get Non-existent Character');
     const notFoundResponse = await apiRequest<{ error: string }>('GET', '/characters/non-existent-id');
     assertEqual(notFoundResponse.ok, false, 'Should return not found');
     assertEqual(notFoundResponse.status, 404, 'Should return 404');

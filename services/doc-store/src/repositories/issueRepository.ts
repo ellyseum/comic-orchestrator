@@ -38,6 +38,44 @@ export interface IssueWithPages extends Issue {
   }>;
 }
 
+// Prisma query configuration for fetching issue with all details
+const issueWithDetailsInclude = {
+  pages: {
+    orderBy: { pageNumber: 'asc' as const },
+    include: {
+      panels: {
+        orderBy: { panelNumber: 'asc' as const },
+        include: {
+          characters: {
+            select: {
+              characterId: true,
+              expression: true,
+              pose: true,
+              position: true,
+            },
+          },
+          dialogueLines: {
+            orderBy: { lineOrder: 'asc' as const },
+            select: {
+              id: true,
+              lineOrder: true,
+              text: true,
+              characterId: true,
+              speakerType: true,
+              emotion: true,
+              deliveryStyle: true,
+            },
+          },
+        },
+      },
+    },
+  },
+} satisfies Prisma.IssueInclude;
+
+export type IssueWithDetails = Prisma.IssueGetPayload<{
+  include: typeof issueWithDetailsInclude;
+}>;
+
 // ============================================================================
 // Repository Functions
 // ============================================================================
@@ -92,6 +130,16 @@ export async function getIssueWithPages(id: string): Promise<IssueWithPages | nu
         },
       },
     },
+  });
+}
+
+/**
+ * Get an issue with all details including pages, panels, characters, and dialogue
+ */
+export async function getIssueWithDetails(id: string): Promise<IssueWithDetails | null> {
+  return prisma.issue.findUnique({
+    where: { id },
+    include: issueWithDetailsInclude,
   });
 }
 

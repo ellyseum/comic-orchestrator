@@ -48,6 +48,7 @@ export * as issueRepository from './issueRepository.js';
 export {
   createIssue,
   getIssueById,
+  getIssueWithDetails,
   getAllIssues,
   getIssuesByStatus,
   updateIssue,
@@ -57,6 +58,7 @@ export type {
   CreateIssueInput,
   UpdateIssueInput,
   IssueWithPages,
+  IssueWithDetails,
 } from './issueRepository.js';
 
 // Page
