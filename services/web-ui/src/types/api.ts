@@ -127,16 +127,15 @@ export interface CharacterAppearance {
   height?: string;
   build?: string;
   distinctiveFeatures?: string[];
-  clothing?: string;
+  typicalAttire?: string;
   accessories?: string[];
 }
 
 export interface CharacterPersonality {
-  traits: string[];
-  mannerisms?: string[];
-  speechPatterns?: string[];
+  coreTraits: string[];
   motivations?: string[];
   fears?: string[];
+  speechPatterns?: string;
   quirks?: string[];
 }
 

@@ -40,7 +40,7 @@ export function CharacterCard({ character, onClick }: CharacterCardProps) {
         </p>
 
         <div className="flex flex-wrap gap-1">
-          {character.personality.traits.slice(0, 4).map((trait) => (
+          {character.personality.coreTraits?.slice(0, 4).map((trait) => (
             <Badge key={trait} variant="secondary" className="text-xs">
               {trait}
             </Badge>

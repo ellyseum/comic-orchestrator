@@ -181,22 +181,32 @@ interface GeminiErrorResponse {
   };
 }
 
-// Gemini Imagen API types
-interface GeminiImageGenerateRequest {
-  instances: Array<{ prompt: string }>;
-  parameters: {
-    sampleCount?: number;
-    aspectRatio?: string;
-    negativePrompt?: string;
-    safetyFilterLevel?: string;
-    personGeneration?: string;
+// Gemini Flash Image Generation types (using generateContent with image modality)
+interface GeminiFlashImageRequest {
+  contents: Array<{
+    parts: Array<{ text: string }>;
+  }>;
+  generationConfig: {
+    responseModalities: string[];
+    image_config?: {
+      aspect_ratio?: string;
+    };
   };
 }
 
-interface GeminiImageGenerateResponse {
-  predictions?: Array<{
-    bytesBase64Encoded: string;
-    mimeType: string;
+interface GeminiFlashImageResponse {
+  candidates?: Array<{
+    content: {
+      parts: Array<{
+        text?: string;
+        inlineData?: {
+          mimeType: string;
+          data: string;
+        };
+      }>;
+      role: string;
+    };
+    finishReason: string;
   }>;
 }
 
@@ -371,41 +381,67 @@ export class GeminiClient {
   // --------------------------------------------------------------------------
 
   /**
-   * Generate images using Gemini Imagen 3
-   * Uses the generativelanguage API endpoint for image generation
+   * Generate images using Gemini 2.5 Flash Image model
+   * Uses the generateContent API with responseModalities including "image"
    */
   async generateImage(options: GenerateImageOptions): Promise<GenerateImageResult> {
-    const model = options.model ?? 'imagen-3.0-generate-002';
-    const url = `${this.config.baseUrl}/models/${model}:predict?key=${this.config.apiKey}`;
+    // Use gemini-2.5-flash-image for image generation (not the text model)
+    const model = options.model ?? 'gemini-2.5-flash-image';
+    const url = `${this.config.baseUrl}/models/${model}:generateContent?key=${this.config.apiKey}`;
 
-    const request: GeminiImageGenerateRequest = {
-      instances: [{ prompt: options.prompt }],
-      parameters: {
-        sampleCount: options.numberOfImages ?? 1,
-        aspectRatio: options.aspectRatio ?? '4:3',
-        negativePrompt: options.negativePrompt,
-        safetyFilterLevel: options.safetyFilterLevel ?? 'BLOCK_MEDIUM_AND_ABOVE',
-        personGeneration: options.personGeneration ?? 'ALLOW_ADULT',
+    // Build the prompt with optional negative prompt
+    let fullPrompt = options.prompt;
+    if (options.negativePrompt) {
+      fullPrompt += `\n\nAvoid including: ${options.negativePrompt}`;
+    }
+
+    const request: GeminiFlashImageRequest = {
+      contents: [
+        {
+          parts: [{ text: fullPrompt }],
+        },
+      ],
+      generationConfig: {
+        responseModalities: ['TEXT', 'IMAGE'],
+        image_config: {
+          aspect_ratio: options.aspectRatio ?? '4:3',
+        },
       },
     };
 
-    // Clean up undefined parameters
-    if (!request.parameters.negativePrompt) {
-      delete request.parameters.negativePrompt;
+    const response = await this.makeRequest<GeminiFlashImageResponse>(url, request);
+
+    if (!response.candidates || response.candidates.length === 0) {
+      throw new GeminiError('No candidates returned in image generation response');
     }
 
-    const response = await this.makeRequest<GeminiImageGenerateResponse>(url, request);
-
-    if (!response.predictions || response.predictions.length === 0) {
-      throw new GeminiError('No images generated - response contained no predictions');
+    const candidate = response.candidates[0];
+    if (!candidate?.content?.parts) {
+      throw new GeminiError('No content parts in image generation response');
     }
 
-    return {
-      images: response.predictions.map((p) => ({
-        imageData: p.bytesBase64Encoded,
-        mimeType: p.mimeType ?? 'image/png',
-      })),
-    };
+    // Extract images from the response parts
+    const images: GeneratedImage[] = [];
+    for (const part of candidate.content.parts) {
+      if (part.inlineData?.data && part.inlineData?.mimeType) {
+        images.push({
+          imageData: part.inlineData.data,
+          mimeType: part.inlineData.mimeType,
+        });
+      }
+    }
+
+    if (images.length === 0) {
+      // Check if there was a text response explaining why no image was generated
+      const textParts = candidate.content.parts.filter(p => p.text);
+      if (textParts.length > 0) {
+        const explanation = textParts.map(p => p.text).join(' ');
+        throw new GeminiError(`No images generated. Model response: ${explanation}`);
+      }
+      throw new GeminiError('No images generated - response contained no image data');
+    }
+
+    return { images };
   }
 
   // --------------------------------------------------------------------------

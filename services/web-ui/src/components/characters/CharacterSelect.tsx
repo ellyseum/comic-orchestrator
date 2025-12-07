@@ -55,7 +55,7 @@ export function CharacterSelect({ characters, selected, onChange }: CharacterSel
             <div className="flex-1 min-w-0">
               <p className="font-medium truncate">{character.name}</p>
               <p className="text-xs text-muted-foreground truncate">
-                {character.personality.traits.slice(0, 2).join(', ')}
+                {character.personality.coreTraits?.slice(0, 2).join(', ')}
               </p>
             </div>
           </button>

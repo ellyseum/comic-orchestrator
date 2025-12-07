@@ -66,6 +66,8 @@ export async function createPanel(input: CreatePanelInput): Promise<Panel> {
       shotType: input.shotType,
       artPrompt: input.artPrompt,
       artPromptMeta: input.artPromptMeta,
+      // Set status to ART_PROMPT_GENERATED if artPrompt is provided
+      status: input.artPrompt ? 'ART_PROMPT_GENERATED' : 'PENDING',
     },
   });
 }
@@ -300,12 +302,13 @@ export async function markPanelImageFailed(panelId: string): Promise<Panel> {
 
 /**
  * Get panels ready for image generation (have art prompts but no image)
+ * Includes panels with ART_PROMPT_GENERATED status and IMAGE_FAILED (for retry)
  */
 export async function getPanelsAwaitingImage(issueId: string): Promise<Panel[]> {
   return prisma.panel.findMany({
     where: {
       page: { issueId },
-      status: 'ART_PROMPT_GENERATED',
+      status: { in: ['ART_PROMPT_GENERATED', 'IMAGE_FAILED'] },
       artPrompt: { not: null },
     },
     orderBy: [

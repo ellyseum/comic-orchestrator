@@ -30,10 +30,10 @@ export function CharacterForm({ onSubmit, isLoading, error }: CharacterFormProps
       aliases: aliases.split(',').map((a) => a.trim()).filter(Boolean),
       appearance: {
         physicalDescription,
-        clothing: clothing || undefined,
+        typicalAttire: clothing || undefined,
       },
       personality: {
-        traits: traits.split(',').map((t) => t.trim()).filter(Boolean),
+        coreTraits: traits.split(',').map((t) => t.trim()).filter(Boolean),
         motivations: motivations.split(',').map((m) => m.trim()).filter(Boolean),
       },
       backstory: backstory || undefined,

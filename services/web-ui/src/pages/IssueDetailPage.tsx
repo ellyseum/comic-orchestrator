@@ -39,7 +39,7 @@ export function IssueDetailPage() {
 
   const isGenerating = !['COMPLETE', 'ERROR'].includes(issue.status);
   const hasArtPrompts = issue.pages.some((p) =>
-    p.panels.some((panel) => panel.status !== 'PENDING')
+    p.panels.some((panel) => panel.artPrompt)
   );
 
   const handleGenerateImages = async () => {
