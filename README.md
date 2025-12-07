@@ -362,7 +362,7 @@ pnpm bootstrap
 
 ## Roadmap
 
-- [ ] Image generation integration (Nano)
+- [x] Image generation integration (Gemini Imagen 3)
 - [ ] Web UI for comic preview
 - [ ] Real-time generation progress
 - [ ] Multi-language support

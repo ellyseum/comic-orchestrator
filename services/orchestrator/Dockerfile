@@ -18,7 +18,7 @@ WORKDIR /app
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY tsconfig.base.json ./
 
-# Copy all package.json files for dependency resolution
+# Copy all package.json files for dependency resolution (excluding web-ui, deployed separately)
 COPY packages/shared/package.json ./packages/shared/
 COPY services/doc-store/package.json ./services/doc-store/
 COPY services/vector-store/package.json ./services/vector-store/
@@ -38,8 +38,12 @@ COPY services/orchestrator/ ./services/orchestrator/
 # Generate Prisma client
 RUN pnpm --filter @comic-orchestrator/doc-store db:generate
 
-# Build all packages
-RUN pnpm build
+# Build all packages (except web-ui which is deployed separately)
+RUN pnpm --filter @comic-orchestrator/shared build && \
+    pnpm --filter @comic-orchestrator/doc-store build && \
+    pnpm --filter @comic-orchestrator/vector-store build && \
+    pnpm --filter @comic-orchestrator/llm-agents build && \
+    pnpm --filter @comic-orchestrator/orchestrator build
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runner
@@ -62,7 +66,7 @@ WORKDIR /app
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY tsconfig.base.json ./
 
-# Copy package.json files
+# Copy package.json files (excluding web-ui, deployed separately)
 COPY packages/shared/package.json ./packages/shared/
 COPY services/doc-store/package.json ./services/doc-store/
 COPY services/vector-store/package.json ./services/vector-store/

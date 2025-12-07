@@ -5,6 +5,7 @@
  */
 
 import Fastify, { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
+import cors from '@fastify/cors';
 import { getOrchestrator, type GenerateIssueInput } from './orchestratorService.js';
 import { 
   createCharacter, 
@@ -64,6 +65,17 @@ export async function createServer(): Promise<FastifyInstance> {
             }
           : undefined,
     },
+  });
+
+  // --------------------------------------------------------------------------
+  // CORS Configuration
+  // --------------------------------------------------------------------------
+  await fastify.register(cors, {
+    origin: process.env['CORS_ORIGIN'] 
+      ? process.env['CORS_ORIGIN'].split(',') 
+      : ['http://localhost:5173', 'http://localhost:3000'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    credentials: true,
   });
 
   // --------------------------------------------------------------------------
@@ -297,6 +309,72 @@ export async function createServer(): Promise<FastifyInstance> {
     async (_request: FastifyRequest, reply: FastifyReply) => {
       const issues = await getAllIssues();
       return reply.send(issues);
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // Server-Sent Events for Real-Time Updates
+  // --------------------------------------------------------------------------
+
+  /**
+   * GET /issues/:issueId/events
+   * Server-Sent Events endpoint for real-time generation progress
+   */
+  fastify.get<{ Params: { issueId: string } }>(
+    '/issues/:issueId/events',
+    async (request, reply) => {
+      const { issueId } = request.params;
+
+      // Set SSE headers
+      reply.raw.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        'Connection': 'keep-alive',
+        'Access-Control-Allow-Origin': '*',
+      });
+
+      // Send initial status
+      const sendUpdate = async () => {
+        try {
+          const issue = await getIssueWithDetails(issueId);
+          if (issue) {
+            reply.raw.write(`data: ${JSON.stringify({ type: 'status', data: issue })}\n\n`);
+            return issue.status;
+          }
+          return null;
+        } catch (error) {
+          request.log.error({ error }, 'SSE update failed');
+          reply.raw.write(`data: ${JSON.stringify({ type: 'error', data: { message: 'Failed to fetch status' } })}\n\n`);
+          return null;
+        }
+      };
+
+      // Send initial update
+      const initialStatus = await sendUpdate();
+
+      // If already complete/error, close connection
+      if (initialStatus === 'COMPLETE' || initialStatus === 'ERROR') {
+        reply.raw.end();
+        return;
+      }
+
+      // Poll for updates every 2 seconds
+      const interval = setInterval(async () => {
+        const status = await sendUpdate();
+
+        if (status === 'COMPLETE' || status === 'ERROR' || status === null) {
+          clearInterval(interval);
+          reply.raw.end();
+        }
+      }, 2000);
+
+      // Clean up on client disconnect
+      request.raw.on('close', () => {
+        clearInterval(interval);
+      });
+
+      // Don't end the reply - we manage it manually
+      return reply;
     }
   );
 

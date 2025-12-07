@@ -6,8 +6,12 @@
   "scripts": {
     "bootstrap": "./scripts/bootstrap.sh",
     "dev": "pnpm -r --parallel dev",
+    "dev:api": "pnpm --filter @comic-orchestrator/orchestrator start",
+    "dev:ui": "pnpm --filter @comic-orchestrator/web-ui dev",
     "build": "pnpm -r build",
+    "build:backend": "pnpm --filter @comic-orchestrator/shared build && pnpm --filter @comic-orchestrator/doc-store build && pnpm --filter @comic-orchestrator/vector-store build && pnpm --filter @comic-orchestrator/llm-agents build && pnpm --filter @comic-orchestrator/orchestrator build",
     "build:shared": "pnpm --filter @comic-orchestrator/shared build",
+    "build:ui": "pnpm --filter @comic-orchestrator/web-ui build",
     "lint": "pnpm -r lint",
     "test": "pnpm -r --filter './packages/*' --filter './services/*' test",
     "test:shared": "pnpm --filter @comic-orchestrator/shared test",
