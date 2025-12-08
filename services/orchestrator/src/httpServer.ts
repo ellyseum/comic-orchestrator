@@ -238,7 +238,6 @@ export async function createServer(): Promise<FastifyInstance> {
                 'costumeStyle',
                 'primaryColor',
                 'artStyle',
-                'facialFeatures',
               ],
               properties: {
                 gender: { type: 'string' },

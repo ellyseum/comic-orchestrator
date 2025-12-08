@@ -104,7 +104,7 @@ export function buildPhysicalDescription(tags: CharacterVisualTags): string {
   parts.push(`${tags.eyeColor.replace(/-/g, ' ')} eyes`);
 
   // Facial features
-  if (tags.facialFeatures.length > 0) {
+  if (tags.facialFeatures && tags.facialFeatures.length > 0) {
     parts.push(
       `with ${tags.facialFeatures.map((f: string) => f.replace(/-/g, ' ')).join(', ')}`
     );
