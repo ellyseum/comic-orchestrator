@@ -51,6 +51,11 @@ export interface UpdateCharacterInput {
   relationships?: Record<string, string>;
   isProtagonist?: boolean;
   isActive?: boolean;
+  // Visual profile fields
+  visualProfile?: Record<string, unknown>;
+  referenceImageUrl?: string;
+  referenceImagePath?: string;
+  canonicalPromptPrefix?: string;
 }
 
 export interface CharacterWithMemories extends Character {
@@ -177,6 +182,11 @@ export async function updateCharacter(
       ...(input.relationships !== undefined && { relationships: input.relationships as unknown as Prisma.JsonObject }),
       ...(input.isProtagonist !== undefined && { isProtagonist: input.isProtagonist }),
       ...(input.isActive !== undefined && { isActive: input.isActive }),
+      // Visual profile fields
+      ...(input.visualProfile !== undefined && { visualProfile: input.visualProfile as unknown as Prisma.JsonObject }),
+      ...(input.referenceImageUrl !== undefined && { referenceImageUrl: input.referenceImageUrl }),
+      ...(input.referenceImagePath !== undefined && { referenceImagePath: input.referenceImagePath }),
+      ...(input.canonicalPromptPrefix !== undefined && { canonicalPromptPrefix: input.canonicalPromptPrefix }),
     },
   });
 }

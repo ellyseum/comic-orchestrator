@@ -97,6 +97,24 @@ export interface GenerateImageResult {
   images: GeneratedImage[];
 }
 
+// ============================================================================
+// Vision Types (Image Analysis)
+// ============================================================================
+
+export interface ImageInput {
+  /** Base64-encoded image data */
+  data: string;
+  /** MIME type (image/png, image/jpeg, image/webp) */
+  mimeType: string;
+}
+
+export interface GenerateJsonWithImageOptions extends GenerateTextOptions {
+  /** Image to analyze */
+  image: ImageInput;
+  /** JSON schema describing the expected output structure */
+  jsonSchema?: JsonSchema;
+}
+
 export interface JsonSchema {
   type: string;
   properties?: Record<string, JsonSchema>;
@@ -324,6 +342,97 @@ export class GeminiClient {
           }
         }
         
+        // Don't retry other errors
+        break;
+      }
+    }
+
+    throw lastError!;
+  }
+
+  /**
+   * Generate structured JSON output from text + image input (vision)
+   * Uses Gemini's vision capabilities to analyze images
+   */
+  async generateJsonWithImage<T>(options: GenerateJsonWithImageOptions): Promise<T> {
+    const maxRetries = 3;
+    let lastError: Error;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        // Use gemini-2.5-flash for vision (supports image input)
+        const model = options.model ?? this.config.textModel;
+        const url = `${this.config.baseUrl}/models/${model}:generateContent?key=${this.config.apiKey}`;
+
+        // Build contents with both text and image
+        const contents: Array<{
+          role: string;
+          parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }>;
+        }> = options.messages.map((msg: Message) => ({
+          role: msg.role === 'user' ? 'user' : 'model',
+          parts: [{ text: msg.content }],
+        }));
+
+        // Add image to the last user message
+        let lastUserMessage: typeof contents[number] | undefined;
+        for (let i = contents.length - 1; i >= 0; i--) {
+          if (contents[i]?.role === 'user') {
+            lastUserMessage = contents[i];
+            break;
+          }
+        }
+        if (lastUserMessage) {
+          lastUserMessage.parts.push({
+            inlineData: {
+              mimeType: options.image.mimeType,
+              data: options.image.data,
+            },
+          });
+        }
+
+        const request = {
+          contents,
+          systemInstruction: options.systemPrompt
+            ? { parts: [{ text: options.systemPrompt }] }
+            : undefined,
+          generationConfig: {
+            temperature: options.temperature ?? 0.3,
+            maxOutputTokens: options.maxOutputTokens ?? 8192,
+            responseMimeType: 'application/json',
+            responseSchema: options.jsonSchema,
+          },
+        };
+
+        const response = await this.makeRequest<GeminiGenerateResponse>(url, request);
+        const text = this.extractTextFromResponse(response);
+
+        try {
+          return JSON.parse(text) as T;
+        } catch (error) {
+          throw new GeminiJsonParseError(
+            `Failed to parse JSON response: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            text
+          );
+        }
+      } catch (error) {
+        lastError = error as Error;
+
+        // Retry on specific errors
+        if (
+          error instanceof GeminiError &&
+          (error.message.includes('No content parts') ||
+            error.message.includes('No candidate') ||
+            error.code === 500)
+        ) {
+          if (attempt < maxRetries) {
+            console.warn(
+              `   ⚠️ Gemini vision API error (attempt ${attempt}/${maxRetries}): ${error.message}. Retrying...`
+            );
+            await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+            continue;
+          }
+        }
+
         // Don't retry other errors
         break;
       }

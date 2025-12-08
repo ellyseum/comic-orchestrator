@@ -14,6 +14,8 @@ export {
   type MessageRole,
   type GenerateTextOptions,
   type GenerateJsonOptions,
+  type GenerateJsonWithImageOptions,
+  type ImageInput,
   type EmbedTextOptions,
   type EmbedBatchOptions,
   type EmbeddingTaskType,

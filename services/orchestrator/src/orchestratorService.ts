@@ -30,6 +30,8 @@ import {
   type PanelDialoguePlan,
   type LetteringPlan,
   type PanelArtPromptPlan,
+  type CharacterVisualTags,
+  type CharacterVisualProfile,
 } from '@comic-orchestrator/shared';
 
 import {
@@ -42,6 +44,11 @@ import {
   runPanelArtPromptGenerator,
   runCharacterMemoryWriter,
   runPanelImageGenerator,
+  generateCharacterReference,
+  analyzeCharacterImage,
+  fetchImageForAnalysis,
+  buildPhysicalDescription,
+  buildCostumeDescription,
 } from '@comic-orchestrator/llm-agents';
 
 import {
@@ -60,6 +67,8 @@ import {
   updatePanelImage,
   markPanelImageGenerating,
   markPanelImageFailed,
+  createCharacter,
+  updateCharacter,
 } from '@comic-orchestrator/doc-store';
 
 import {
@@ -105,6 +114,31 @@ export interface RegeneratePanelImageResult {
   success: boolean;
   imageUrl?: string;
   error?: string;
+}
+
+export interface CreateCharacterWithVisualsInput {
+  name: string;
+  aliases?: string[];
+  visualTags: CharacterVisualTags;
+  personality: {
+    coreTraits: string[];
+    motivations?: string[];
+    fears?: string[];
+    speechPatterns?: string;
+    quirks?: string[];
+  };
+  backstory?: string;
+  relationships?: Record<string, string>;
+  isProtagonist?: boolean;
+  generateReference?: boolean;
+}
+
+export interface CreateCharacterWithVisualsResult {
+  id: string;
+  name: string;
+  visualProfile?: CharacterVisualProfile;
+  referenceImageUrl?: string | null;
+  canonicalPromptPrefix?: string | null;
 }
 
 // ============================================================================
@@ -838,6 +872,137 @@ export class OrchestratorService {
    */
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  // --------------------------------------------------------------------------
+  // Character Creation with Visual Profile
+  // --------------------------------------------------------------------------
+
+  /**
+   * Create a character with visual tags and optional reference image generation
+   *
+   * This method:
+   * 1. Creates the character with basic info and tags
+   * 2. Optionally generates a reference sheet image
+   * 3. Analyzes the reference image to extract detailed visual description
+   * 4. Updates the character with the visual profile and canonical prompt prefix
+   */
+  async createCharacterWithVisuals(
+    input: CreateCharacterWithVisualsInput
+  ): Promise<CreateCharacterWithVisualsResult> {
+    const generateReference = input.generateReference ?? true;
+
+    console.log(`\n🎨 Creating character with visual profile: ${input.name}`);
+
+    // Build appearance from tags for backward compatibility
+    const appearance = {
+      physicalDescription: buildPhysicalDescription(input.visualTags),
+      clothing: buildCostumeDescription(input.visualTags),
+      distinctiveFeatures: input.visualTags.distinctiveMarks?.map(m => m.replace(/-/g, ' ')) ?? [],
+    };
+
+    // Create the character first
+    const character = await createCharacter({
+      name: input.name,
+      aliases: input.aliases,
+      appearance,
+      personality: {
+        traits: input.personality.coreTraits,
+        mannerisms: [],
+        speechPatterns: input.personality.speechPatterns
+          ? [input.personality.speechPatterns]
+          : [],
+        motivations: input.personality.motivations ?? [],
+        fears: input.personality.fears,
+        quirks: input.personality.quirks,
+      },
+      backstory: input.backstory,
+      relationships: input.relationships,
+      isProtagonist: input.isProtagonist,
+    });
+
+    console.log(`   ✅ Character created: ${character.id}`);
+
+    if (!generateReference) {
+      // Return without reference image
+      return {
+        id: character.id,
+        name: character.name,
+        visualProfile: {
+          tags: input.visualTags,
+        },
+      };
+    }
+
+    try {
+      // Generate reference image
+      console.log('   🖼️ Generating reference sheet...');
+      const refResult = await generateCharacterReference({
+        characterId: character.id,
+        characterName: character.name,
+        visualTags: input.visualTags,
+      });
+
+      console.log(`   ✅ Reference image generated: ${refResult.referenceImageUrl}`);
+
+      // Analyze the generated image to extract detailed description
+      console.log('   🔍 Analyzing reference image...');
+      const { imageData, mimeType } = await fetchImageForAnalysis(
+        refResult.referenceImageUrl
+      );
+
+      const analysis = await analyzeCharacterImage({
+        imageData,
+        mimeType,
+        characterName: character.name,
+      });
+
+      console.log('   ✅ Image analysis complete');
+
+      // Build the visual profile
+      const visualProfile: CharacterVisualProfile = {
+        tags: input.visualTags,
+        referenceImage: {
+          imageUrl: refResult.referenceImageUrl,
+          storagePath: refResult.referenceImagePath,
+          generationPrompt: refResult.generationPrompt,
+          analyzedDescription: analysis.detailedDescription,
+          generatedAt: new Date(),
+        },
+        visualAnchors: analysis.visualAnchors,
+        canonicalPromptPrefix: analysis.canonicalPromptPrefix,
+      };
+
+      // Update the character with visual profile
+      await updateCharacter(character.id, {
+        visualProfile: visualProfile as unknown as Record<string, unknown>,
+        referenceImageUrl: refResult.referenceImageUrl,
+        referenceImagePath: refResult.referenceImagePath,
+        canonicalPromptPrefix: analysis.canonicalPromptPrefix,
+      });
+
+      console.log(`   ✅ Character visual profile saved\n`);
+
+      return {
+        id: character.id,
+        name: character.name,
+        visualProfile,
+        referenceImageUrl: refResult.referenceImageUrl,
+        canonicalPromptPrefix: analysis.canonicalPromptPrefix,
+      };
+    } catch (error) {
+      // If reference generation fails, still return the character
+      console.error('   ⚠️ Reference generation failed:', error);
+      console.log('   Character created without reference image\n');
+
+      return {
+        id: character.id,
+        name: character.name,
+        visualProfile: {
+          tags: input.visualTags,
+        },
+      };
+    }
   }
 }
 

@@ -6,7 +6,7 @@
 
 import Fastify, { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import cors from '@fastify/cors';
-import { getOrchestrator, type GenerateIssueInput } from './orchestratorService.js';
+import { getOrchestrator, type GenerateIssueInput, type CreateCharacterWithVisualsInput } from './orchestratorService.js';
 import { 
   createCharacter, 
   getCharacterById, 
@@ -15,6 +15,7 @@ import {
   getAllIssues,
   type CreateCharacterInput 
 } from '@comic-orchestrator/doc-store';
+import type { CharacterVisualTags } from '@comic-orchestrator/shared';
 
 // ============================================================================
 // Types
@@ -186,6 +187,122 @@ export async function createServer(): Promise<FastifyInstance> {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         return reply.status(500).send({
           error: 'GET_CHARACTER_FAILED',
+          message: errorMessage,
+        });
+      }
+    }
+  );
+
+  // --------------------------------------------------------------------------
+  // Create Character with Visual Tags (Enhanced Endpoint)
+  // --------------------------------------------------------------------------
+
+  interface CreateCharacterWithVisualsBody {
+    name: string;
+    aliases?: string[];
+    visualTags: CharacterVisualTags;
+    personality: {
+      coreTraits: string[];
+      motivations?: string[];
+      fears?: string[];
+      speechPatterns?: string;
+      quirks?: string[];
+    };
+    backstory?: string;
+    relationships?: Record<string, string>;
+    isProtagonist?: boolean;
+    generateReference?: boolean;
+  }
+
+  fastify.post<{ Body: CreateCharacterWithVisualsBody }>(
+    '/characters/with-visuals',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['name', 'visualTags', 'personality'],
+          properties: {
+            name: { type: 'string', minLength: 1 },
+            aliases: { type: 'array', items: { type: 'string' } },
+            visualTags: {
+              type: 'object',
+              required: [
+                'gender',
+                'ageRange',
+                'build',
+                'height',
+                'skinTone',
+                'eyeColor',
+                'hairColor',
+                'hairStyle',
+                'costumeStyle',
+                'primaryColor',
+                'artStyle',
+                'facialFeatures',
+              ],
+              properties: {
+                gender: { type: 'string' },
+                ageRange: { type: 'string' },
+                build: { type: 'string' },
+                height: { type: 'string' },
+                skinTone: { type: 'string' },
+                eyeColor: { type: 'string' },
+                facialFeatures: { type: 'array', items: { type: 'string' } },
+                facialHair: { type: 'string' },
+                hairColor: { type: 'string' },
+                hairStyle: { type: 'string' },
+                distinctiveMarks: { type: 'array', items: { type: 'string' } },
+                distinctiveMarkDetails: { type: 'string' },
+                costumeStyle: { type: 'string' },
+                primaryColor: { type: 'string' },
+                secondaryColor: { type: 'string' },
+                accentColor: { type: 'string' },
+                artStyle: { type: 'string' },
+                customDetails: { type: 'string' },
+              },
+            },
+            personality: {
+              type: 'object',
+              required: ['coreTraits'],
+              properties: {
+                coreTraits: { type: 'array', items: { type: 'string' } },
+                motivations: { type: 'array', items: { type: 'string' } },
+                fears: { type: 'array', items: { type: 'string' } },
+                speechPatterns: { type: 'string' },
+                quirks: { type: 'array', items: { type: 'string' } },
+              },
+            },
+            backstory: { type: 'string' },
+            relationships: { type: 'object', additionalProperties: { type: 'string' } },
+            isProtagonist: { type: 'boolean' },
+            generateReference: { type: 'boolean', default: true },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const orchestrator = getOrchestrator();
+        const input: CreateCharacterWithVisualsInput = request.body;
+
+        request.log.info({ name: input.name }, 'Creating character with visual tags');
+
+        const result = await orchestrator.createCharacterWithVisuals(input);
+
+        request.log.info(
+          {
+            characterId: result.id,
+            hasReferenceImage: !!result.referenceImageUrl,
+          },
+          'Character created with visuals'
+        );
+
+        return reply.status(201).send(result);
+      } catch (error) {
+        request.log.error({ error }, 'Character creation with visuals failed');
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        return reply.status(500).send({
+          error: 'CHARACTER_CREATION_FAILED',
           message: errorMessage,
         });
       }

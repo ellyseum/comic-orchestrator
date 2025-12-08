@@ -53,3 +53,6 @@ export {
 
 // Brain Agent Types
 export * from './types/brain.js';
+
+// Character Visual Types
+export * from './types/characterVisuals.js';

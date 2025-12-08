@@ -20,6 +20,12 @@ model Character {
   appearance  Json     // Structured description for art prompts
   visualTags  String[] @default([]) // Consistent visual elements
   
+  // Enhanced visual profile from tag selection
+  visualProfile        Json?    // CharacterVisualProfile with tags + reference data
+  referenceImageUrl    String?  // Public URL to reference sheet
+  referenceImagePath   String?  // Storage path for reference image
+  canonicalPromptPrefix String? @db.Text // The exact prompt prefix for this character
+  
   // Personality & behavior
   personality Json     // Traits, mannerisms, speech patterns
   backstory   String?  @db.Text

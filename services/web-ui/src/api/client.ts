@@ -16,8 +16,8 @@ export async function apiRequest<T>(
   options?: RequestInit
 ): Promise<T> {
   // Only set Content-Type for requests with a body
-  const headers: HeadersInit = {
-    ...options?.headers,
+  const headers: Record<string, string> = {
+    ...(options?.headers as Record<string, string>),
   };
   
   if (options?.body) {

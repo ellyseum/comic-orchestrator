@@ -59,3 +59,22 @@ export {
   runCharacterMemoryWriter,
   CHARACTER_MEMORY_WRITER_SYSTEM_PROMPT,
 } from './characterMemoryWriter.js';
+
+// Character Visual Prompt Builder
+export {
+  buildPhysicalDescription,
+  buildCostumeDescription,
+  buildReferenceSheetPrompt,
+  buildCanonicalPromptPrefix,
+  getArtStylePrompt,
+  REFERENCE_NEGATIVE_PROMPT,
+} from './characterVisualPromptBuilder.js';
+
+// Character Reference Generator
+export { generateCharacterReference } from './characterReferenceGenerator.js';
+
+// Character Image Analyzer
+export {
+  analyzeCharacterImage,
+  fetchImageForAnalysis,
+} from './characterImageAnalyzer.js';
