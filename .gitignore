@@ -48,3 +48,17 @@ services/doc-store/prisma/migrations/*_migration.sql
 *.tgz
 .cache/
 tmp/
+
+# agent instructions output (ignoring .gitkeep files)
+.github/planning/*
+.github/progress/*
+.github/research/*
+.github/brainstorming/*
+.github/validation/*
+.github/implementation/*
+
+
+# do not ignore .gitkeep files 
+# **IMPORTANT**
+# you must keep this on the very bottom of the file to overwrite any previously ignored patterns
+!**/.gitkeep
