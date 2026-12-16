@@ -1,22 +1,24 @@
-# Comic Orchestrator 🎨
+# Comic Orchestrator
 
-An AI-powered comic book generation engine that orchestrates multiple LLM agents to create complete comic issues from simple premises.
+[![quality](https://github.com/ellyseum/comic-orchestrator/actions/workflows/quality.yml/badge.svg)](https://github.com/ellyseum/comic-orchestrator/actions/workflows/quality.yml)
+[![License: CC BY-NC-ND 4.0](https://img.shields.io/badge/license-CC%20BY--NC--ND%204.0-purple)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.3-3178C6)](https://www.typescriptlang.org/)
 
-[![Node.js](https://img.shields.io/badge/Node.js-20+-green.svg)](https://nodejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.3-blue.svg)](https://www.typescriptlang.org/)
-[![Vitest](https://img.shields.io/badge/Tested%20with-Vitest-yellow.svg)](https://vitest.dev/)
-[![License](https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-purple.svg)](LICENSE)
+A TypeScript service that turns a story premise into a structured comic book issue: eight Gemini-backed agents plan the story, lay out pages, write dialogue with per-character memory, place lettering, and generate panel art prompts and images, with PostgreSQL and Qdrant for storage.
 
 ## Overview
 
-Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI to transform a story premise into a fully structured comic book issue. The system handles:
+Comic Orchestrator is a pnpm monorepo. A premise and a set of characters go in through an HTTP API (or the bundled React web UI); the pipeline produces:
 
-- **Story Planning** - Expanding premises into multi-act storylines with beats
-- **Page Layout** - Generating dynamic panel arrangements
-- **Scene Management** - Breaking down pages into detailed panel descriptions
-- **Character Acting** - Generating contextual dialogue with character memories
-- **Lettering** - Planning speech bubbles, captions, and SFX placement
-- **Art Prompts** - Creating detailed image generation prompts
+- **Story Planning**: expanding premises into multi-act storylines with beats
+- **Page Layout**: panel arrangements per page
+- **Scene Management**: detailed panel descriptions
+- **Character Acting**: contextual dialogue using character memories
+- **Lettering**: speech bubbles, captions, and SFX placement
+- **Art Prompts and Images**: image prompts per panel, rendered with a Gemini image model
+
+It needs a Gemini API key, and PostgreSQL and Qdrant (both provided by `docker-compose.yml`).
 
 ## Architecture
 
@@ -55,6 +57,7 @@ Comic Orchestrator uses a multi-agent architecture powered by Google's Gemini AI
 │ `@comic-orchestrator/doc-store`    │ PostgreSQL repositories with Prisma          │
 │ `@comic-orchestrator/vector-store` │ Qdrant vector embeddings for memories        │
 │ `@comic-orchestrator/orchestrator` │ Main service coordinating everything         │
+│ `@comic-orchestrator/web-ui`       │ React + Vite front end for issues/characters │
 └────────────────────────────────────┴──────────────────────────────────────────────┘
 ```
 
@@ -175,7 +178,7 @@ pnpm build            # Build all packages
 pnpm typecheck        # Type check all packages
 
 # Testing
-pnpm test             # Run all tests (38 tests)
+pnpm test             # Run the Vitest suites of every package
 pnpm test:shared      # Run shared package tests
 pnpm test:vector-store # Run vector-store tests
 pnpm test:orchestrator # Run orchestrator tests
@@ -220,10 +223,11 @@ comic-orchestrator/
 │   │   └── src/
 │   │       ├── qdrantClient.ts
 │   │       └── embeddingPipeline.ts
-│   └── orchestrator/           # Main API service
-│       └── src/
-│           ├── httpServer.ts
-│           └── orchestratorService.ts
+│   ├── orchestrator/           # Main API service
+│   │   └── src/
+│   │       ├── httpServer.ts
+│   │       └── orchestratorService.ts
+│   └── web-ui/                 # React + Vite front end
 ├── terraform/                  # GCP infrastructure as code
 │   ├── main.tf                 # Cloud Run, Cloud SQL, VPC
 │   ├── variables.tf            # Configuration variables
@@ -328,7 +332,7 @@ make db-migrate
 ```
 ## Testing
 
-The project uses Vitest for testing with 38 tests across 3 suites:
+The project uses Vitest; the suites mock Gemini, Qdrant and the database, so no API key or containers are needed:
 
 ```bash
 # Run all tests
@@ -356,26 +360,23 @@ pnpm bootstrap
 │ `GEMINI_MODEL_EMBEDDING` │ Embedding model              │ `gemini-embedding-001`  │
 │ `DATABASE_URL`           │ PostgreSQL connection string │ See `.env.example`      │
 │ `QDRANT_URL`             │ Qdrant vector DB URL         │ `http://localhost:6333` │
-│ `ORCHESTRATOR_PORT`      │ API server port              │ `3000`                  │
+│ `PORT`                   │ API server port              │ `3000`                  │
 ╰──────────────────────────┴──────────────────────────────┴─────────────────────────╯
 ```
 
 ## Roadmap
 
-- [x] Image generation integration (Gemini Imagen 3)
-- [ ] Web UI for comic preview
+- [x] Image generation integration (Gemini image model)
+- [x] Web UI for issues, characters and comic preview
 - [ ] Real-time generation progress
 - [ ] Multi-language support
 - [ ] Character design agent
 - [ ] Style consistency enforcement
 
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Run tests: `pnpm test`
-4. Submit a pull request
-
 ## License
 
 This work is licensed under [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/) © [Ellyseum](https://github.com/ellyseum)
+
+This repository does not accept outside contributions; issues are welcome.
+
+Author: [Jocelyn Ellyse](https://github.com/ellyseum).

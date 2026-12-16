@@ -2,6 +2,7 @@
   "name": "comic-orchestrator",
   "version": "1.1.0",
   "private": true,
+  "license": "CC-BY-NC-ND-4.0",
   "type": "module",
   "scripts": {
     "bootstrap": "./scripts/bootstrap.sh",
@@ -13,7 +14,7 @@
     "build:shared": "pnpm --filter @comic-orchestrator/shared build",
     "build:ui": "pnpm --filter @comic-orchestrator/web-ui build",
     "lint": "pnpm -r lint",
-    "test": "pnpm -r --filter './packages/*' --filter './services/*' test",
+    "test": "pnpm -r test",
     "test:shared": "pnpm --filter @comic-orchestrator/shared test",
     "test:vector-store": "pnpm --filter @comic-orchestrator/vector-store test",
     "test:orchestrator": "pnpm --filter @comic-orchestrator/orchestrator test",
